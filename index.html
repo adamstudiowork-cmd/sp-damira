@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500&family=Cormorant+Garamond:ital,wght@0,700;1,300&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
@@ -262,8 +262,9 @@
       <p class="booking__text">Оставьте номер, и мы перезвоним.<br>Или позвоните: <a href="tel:+79800996391">+7 980 099-63-91</a>.</p>
       <button class="btn btn--outline" type="button" data-book>ВЫБРАТЬ ДАТУ И ВРЕМЯ ОНЛАЙН</button>
       <form class="form" id="form">
+        <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
         <input class="input" name="name" placeholder="Ваше имя" required>
-        <input class="input" name="phone" type="tel" placeholder="+7 (___) ___-__-__" required>
+        <input class="input" name="phone" type="tel" minlength="10" maxlength="20" placeholder="+7 (___) ___-__-__" required>
         <div class="select">
           <select class="input" name="program" id="program" required>
             <option value="" disabled selected>Программа</option>
@@ -358,6 +359,7 @@
 
     <!-- шаг 3 -->
     <form class="bk__step" data-step="3" id="bkForm" hidden>
+      <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <div class="bk__body">
         <div class="visit">
           <div class="visit__top">
@@ -369,7 +371,7 @@
         </div>
         <p class="bk__h">Ваши данные</p>
         <label class="fld"><span>Имя *</span><input class="input input--sm" name="name" placeholder="Введите имя" required></label>
-        <label class="fld"><span>Телефон с WhatsApp *</span><input class="input input--sm" name="phone" type="tel" placeholder="+7 (___) ___-__-__" required data-phone></label>
+        <label class="fld"><span>Телефон с WhatsApp *</span><input class="input input--sm" name="phone" type="tel" minlength="10" maxlength="20" placeholder="+7 (___) ___-__-__" required data-phone></label>
         <label class="fld"><span>Комментарий</span><input class="input input--sm" name="comment" placeholder="Пожелания к визиту"></label>
         <label class="fld fld--select"><span>Напоминание</span>
           <select name="remind"><option>За 3 часа до визита</option><option>За сутки до визита</option><option>Не нужно</option></select>
@@ -390,6 +392,6 @@
   </div>
 </div>
 
-<script src="main.js?v=2"></script>
+<script src="main.js?v=3"></script>
 </body>
 </html>

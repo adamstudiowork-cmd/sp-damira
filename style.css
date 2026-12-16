@@ -352,3 +352,6 @@ button{font:inherit;border:0;background:none;cursor:pointer;color:inherit}
   .cal__d{width:40px;height:40px}
   .slot{font-size:14px}
 }
+
+/* поле-ловушка для спам-ботов: людям не видно */
+.hp{position:absolute!important;left:-9999px!important;width:1px;height:1px;opacity:0}

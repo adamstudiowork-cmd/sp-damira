@@ -91,7 +91,7 @@ document.getElementById('form').addEventListener('submit', e => {
   const f = e.target;
   const msg = `Здравствуйте! Хочу записаться.\nИмя: ${f.name.value}\nТелефон: ${f.phone.value}\nУслуга: ${f.program.value}`;
   const wa = openWa();
-  saveToSheet({source:'Сайт: перезвонить', name:f.name.value, phone:f.phone.value, services:f.program.value}).then(() => wa.go(msg));
+  saveToSheet({source:'Сайт: перезвонить', website:f.website.value, name:f.name.value, phone:f.phone.value, services:f.program.value}).then(() => wa.go(msg));
 });
 
 /* ================= ОНЛАЙН-ЗАПИСЬ (попап) ================= */
@@ -273,7 +273,7 @@ document.getElementById('bkForm').addEventListener('submit', async e => {
   const wa = openWa();
   btn.disabled = true; btn.textContent = 'ОТПРАВЛЯЕМ…';
   const res = await saveToSheet({
-    source:'Сайт: онлайн-запись', date:ymd(st.date), time:st.time, min:sum.min || '',
+    source:'Сайт: онлайн-запись', website:f.website.value, date:ymd(st.date), time:st.time, min:sum.min || '',
     services:sum.items.map(s => s.name).join(', '), total:sum.priceText,
     name:f.name.value, phone:f.phone.value, comment:f.comment.value, remind:f.remind.value,
   });
