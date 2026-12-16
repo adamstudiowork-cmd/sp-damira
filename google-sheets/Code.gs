@@ -192,3 +192,128 @@ function connectTelegram() {
   tgSend_('✅ Бот подключён: заявки с сайта SP Damira будут приходить сюда.');
   Logger.log('Подключена группа: ' + chat.title + ' (' + chat.id + ')');
 }
+
+// ===== ЗАПИСЬ ЧЕРЕЗ TELEGRAM-БОТА =====
+// Бот раз в минуту забирает новые сообщения из группы. Включается один раз функцией setupBot.
+// В группе: /new — шаблон записи; заполненный шаблон — запись в таблицу; /today, /tomorrow — список записей.
+
+function setupBot() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'pollTelegram') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('pollTelegram').timeBased().everyMinutes(1).create();
+  tgApi_('setMyCommands', {commands: [
+    {command: 'new', description: 'Добавить запись'},
+    {command: 'today', description: 'Записи на сегодня'},
+    {command: 'tomorrow', description: 'Записи на завтра'},
+    {command: 'help', description: 'Как пользоваться'}
+  ]});
+  pollTelegram();
+  tgSend_('🤖 Бот принимает записи. Отправьте /new, чтобы получить шаблон.');
+}
+
+function pollTelegram() {
+  if (!TG_TOKEN || !tgChat_()) return;
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var offset = Number(props.getProperty('TG_OFFSET') || 0);
+    var res = tgApi_('getUpdates', {offset: offset, timeout: 0, allowed_updates: ['message', 'my_chat_member']});
+    if (!res.ok) return;
+    (res.result || []).forEach(function (u) {
+      offset = u.update_id + 1;
+      props.setProperty('TG_OFFSET', String(offset));
+      var m = u.message;
+      if (!m || !m.text || String(m.chat.id) !== String(tgChat_())) return;
+      try { tgHandle_(m); } catch (err) { tgReply_(m, '⚠️ Ошибка: ' + err.message); }
+    });
+  } finally { lock.releaseLock(); }
+}
+
+function tgReply_(m, text) {
+  tgApi_('sendMessage', {chat_id: m.chat.id, text: text, reply_to_message_id: m.message_id, disable_web_page_preview: true});
+}
+
+var TG_TEMPLATE = 'Дата: 20.12\nВремя: 14:00\nДлительность: 120\nУслуга: SPA-отдых\nИмя: Анна\nТелефон: +7 900 123-45-67\nКомментарий: ';
+
+function tgHandle_(m) {
+  var text = m.text.trim();
+  var cmd = (text.match(/^\/(\w+)/) || [])[1];
+  if (cmd) cmd = cmd.toLowerCase();
+  if (cmd === 'new' || cmd === 'start' || cmd === 'help') {
+    return tgReply_(m, 'Скопируйте шаблон, замените данные и отправьте сюда одним сообщением ' +
+      '(обязательно: дата, время, имя; длительность в минутах, по умолчанию ' + DEFAULT_MIN + '):\n\n' + TG_TEMPLATE +
+      '\n\n/today — записи на сегодня, /tomorrow — на завтра.');
+  }
+  if (cmd === 'today' || cmd === 'tomorrow') {
+    var d = new Date(); if (cmd === 'tomorrow') d.setDate(d.getDate() + 1);
+    return tgReply_(m, tgDayList_(Utilities.formatDate(d, tz_(), 'yyyy-MM-dd')));
+  }
+  if (!/дата\s*:/i.test(text) || !/время\s*:/i.test(text)) return; // обычная переписка — не трогаем
+
+  var f = tgParse_(text);
+  if (!f.date) return tgReply_(m, 'Не понял дату. Пример: «Дата: 20.12» или «Дата: 20.12.2026».');
+  if (f.start === null) return tgReply_(m, 'Не понял время. Пример: «Время: 14:00».');
+  if (!f.name) return tgReply_(m, 'Укажите имя: «Имя: Анна».');
+  var who = [m.from.first_name, m.from.last_name].filter(Boolean).join(' ') || 'администратор';
+
+  if (overlaps_(bookings_(f.date), f.date, f.start, f.min)) {
+    return tgReply_(m, '⛔ ' + tgWhen_(f) + ' уже занято (' + MAX_PER_SLOT + ' записи). Если всё равно нужно — добавьте строку в таблицу вручную.');
+  }
+  var row = [];
+  row[COL.created] = Utilities.formatDate(new Date(), tz_(), 'dd.MM.yyyy HH:mm');
+  row[COL.date] = f.date;
+  row[COL.time] = hhmm_(f.start);
+  row[COL.min] = f.min;
+  row[COL.services] = f.services;
+  row[COL.total] = f.total;
+  row[COL.name] = f.name;
+  row[COL.phone] = f.phone ? "'" + f.phone : '';
+  row[COL.comment] = f.comment;
+  row[COL.remind] = '';
+  row[COL.status] = 'Подтверждена';
+  row[COL.source] = 'Telegram: ' + who;
+  sheet_().appendRow(row);
+  tgReply_(m, '✅ Записал: ' + tgWhen_(f) + ', ' + f.name + (f.services ? ', ' + f.services : '') + '.');
+}
+
+function tgWhen_(f) { return f.date.split('-').reverse().join('.') + ' в ' + hhmm_(f.start) + ' (' + f.min + ' мин)'; }
+
+function tgParse_(text) {
+  var get = function (re) { var mm = text.match(re); return mm ? mm[1].trim() : ''; };
+  var f = {
+    services: get(/(?:услуг[аи]|программа)\s*:\s*(.*)/i),
+    name: get(/имя\s*:\s*(.*)/i),
+    phone: get(/телефон\s*:\s*(.*)/i),
+    comment: get(/комментарий\s*:\s*(.*)/i),
+    total: get(/сумма\s*:\s*(.*)/i)
+  };
+  f.start = normTime_(get(/время\s*:\s*(.*)/i));
+  f.min = parseInt(get(/длительность\s*:\s*(\d+)/i), 10) || DEFAULT_MIN;
+  var ds = get(/дата\s*:\s*(.*)/i), dm;
+  if ((dm = ds.match(/^(\d{1,2})[.\/](\d{1,2})$/))) { // без года — ближайшая такая дата
+    var now = new Date(), y = now.getFullYear();
+    var iso = y + '-' + pad_(dm[2]) + '-' + pad_(dm[1]);
+    if (iso < Utilities.formatDate(now, tz_(), 'yyyy-MM-dd')) iso = (y + 1) + '-' + pad_(dm[2]) + '-' + pad_(dm[1]);
+    f.date = iso;
+  } else if (/^сегодня/i.test(ds) || /^завтра/i.test(ds)) {
+    var d = new Date(); if (/^завтра/i.test(ds)) d.setDate(d.getDate() + 1);
+    f.date = Utilities.formatDate(d, tz_(), 'yyyy-MM-dd');
+  } else {
+    f.date = normDate_(ds);
+  }
+  return f;
+}
+
+function tgDayList_(date) {
+  var sh = sheet_(), last = sh.getLastRow();
+  var title = '📅 ' + date.split('-').reverse().join('.');
+  if (last < 2) return title + ': записей нет.';
+  var rows = sh.getRange(2, 1, last - 1, HEADERS.length).getValues().filter(function (r) {
+    return normDate_(r[COL.date]) === date && FREE_STATUSES.indexOf(String(r[COL.status] || '').trim().toLowerCase()) < 0;
+  }).sort(function (a, b) { return normTime_(a[COL.time]) - normTime_(b[COL.time]); });
+  if (!rows.length) return title + ': записей нет.';
+  return title + ':\n' + rows.map(function (r) {
+    var t = normTime_(r[COL.time]);
+    return (t === null ? '—' : hhmm_(t)) + ' · ' + r[COL.name] + (r[COL.services] ? ' · ' + r[COL.services] : '') + (r[COL.phone] ? ' · ' + r[COL.phone] : '');
+  }).join('\n');
+}
