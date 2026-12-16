@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SP Damira — массаж и SPA у метро Дубровка</title>
+<meta name="description" content="Массаж и SPA-программы в ТЦ Аструм у метро Дубровка, Москва. Полное расслабление, SPA-отдых, Полное обновление, SPA-абонемент на 10 дней. Запись: +7 980 099-63-91.">
+<meta property="og:title" content="SP Damira — массаж и SPA у метро Дубровка">
+<meta property="og:description" content="SPA-программы на 2 часа и SPA-абонемент на 10 дней. ТЦ Аструм, м. Дубровка.">
+<meta property="og:image" content="img/hero.jpg">
+<link rel="icon" href="img/logo-gold.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500&family=Cormorant+Garamond:ital,wght@0,700;1,300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 01 HERO -->
+<header class="hero" id="top">
+  <div class="hero__photo">
+    <img src="img/hero.jpg" alt="Массаж шеи и плеч в SPA-салоне SP Damira">
+    <a class="brand" href="#top" aria-label="SP Damira">
+      <span class="brand__mark"><img src="img/logo-white.svg" alt=""></span>
+      <span class="brand__text">MASSAGE &amp; SPA<br>DAMIRA</span>
+    </a>
+  </div>
+  <div class="hero__panel">
+    <nav class="nav">
+      <button class="nav__burger" aria-label="Меню" onclick="document.body.classList.toggle('menu-open')"><span></span><span></span></button>
+      <ul class="nav__links">
+        <li><a href="#about">О САЛОНЕ</a></li>
+        <li><a href="#programs">ПРОГРАММЫ</a></li>
+        <li><a href="#abonement">АБОНЕМЕНТ</a></li>
+        <li><a href="#booking">ЗАПИСЬ</a></li>
+        <li><a href="#contacts">КОНТАКТЫ</a></li>
+      </ul>
+      <div class="nav__icons">
+        <a class="icon-btn" href="tel:+79800996391" aria-label="Позвонить"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3.33 2.67H6L7.33 6L5.67 7C6.38 8.45 7.55 9.62 9 10.33L10 8.67L13.33 10V12.67C13.33 13.02 13.19 13.36 12.94 13.61C12.69 13.86 12.35 14 12 14C9.4 13.84 6.95 12.74 5.1 10.9C3.26 9.05 2.16 6.6 2 4C2 3.65 2.14 3.31 2.39 3.06C2.64 2.81 2.98 2.67 3.33 2.67Z" stroke="#9A969C" stroke-width="1.125" stroke-linejoin="round"/></svg></a>
+        <a class="icon-btn" href="https://instagram.com/damira.zhanyshbekovna" target="_blank" rel="noopener" aria-label="Instagram*"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M5.33 2H10.67C12.51 2 14 3.49 14 5.33V10.67C14 12.51 12.51 14 10.67 14H5.33C3.49 14 2 12.51 2 10.67V5.33C2 3.49 3.49 2 5.33 2Z" stroke="#9A969C" stroke-width="1.125"/><circle cx="8" cy="8" r="2.67" stroke="#9A969C" stroke-width="1.125"/><circle cx="11.67" cy="4.33" r=".67" fill="#9A969C"/></svg></a>
+      </div>
+    </nav>
+    <div class="hero__content">
+      <h1 class="hero__title">Массаж<br>и SPA <span>у метро Дубровка</span></h1>
+      <div class="pills">
+        <a class="pill pill--primary" href="#programs">ВЫБРАТЬ SPA ПРОГРАММУ</a>
+        <a class="pill pill--ghost" href="#abonement">АБОНЕМЕНТ</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- 05 SPA-ПРОГРАММЫ -->
+<section class="programs" id="programs">
+  <div class="section-head">
+    <h2 class="h2">SPA-программы</h2>
+    <p class="section-head__sub">ЧЕТЫРЕ ФОРМАТА: ОТ ПРОГРАММЫ НА&nbsp;2&nbsp;ЧАСА ДО&nbsp;АБОНЕМЕНТА НА&nbsp;10&nbsp;ДНЕЙ</p>
+  </div>
+  <div class="programs__grid">
+
+    <article class="program">
+      <div class="program__img"><img src="img/p1.jpg" alt="Классический массаж спины" loading="lazy"><div class="badge"><b>125</b><span>минут</span></div></div>
+      <div class="program__body">
+        <h3>Полное расслабление</h3>
+        <p class="program__desc">Классический массаж, массаж лица, SPA-массаж кожи головы и фитобочка.</p>
+        <ul class="program__list">
+          <li><span>Классический массаж</span><em>55 мин</em></li>
+          <li><span>Массаж лица</span><em>30 мин</em></li>
+          <li><span>SPA-массаж кожи головы</span><em>20 мин</em></li>
+          <li><span>Фитобочка</span><em>20 мин</em></li>
+        </ul>
+      </div>
+      <div class="program__bar">
+        <a class="program__cta" href="#booking" data-program="Полное расслабление"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 3.33H12C12.74 3.33 13.33 3.93 13.33 4.67V12C13.33 12.74 12.74 13.33 12 13.33H4C3.26 13.33 2.67 12.74 2.67 12V4.67C2.67 3.93 3.26 3.33 4 3.33Z" stroke="#fff" stroke-width="1.125"/><path d="M2.67 6.67H13.33M6 2V4.67M10 2V4.67" stroke="#fff" stroke-width="1.125" stroke-linecap="round"/></svg>ЗАПИСАТЬСЯ</a>
+        <div class="program__price">5 000 ₽</div>
+      </div>
+    </article>
+
+    <article class="program">
+      <div class="program__img"><img src="img/p2.jpg" alt="Массаж лица" loading="lazy"><div class="badge"><b>2</b><span>часа</span></div></div>
+      <div class="program__body">
+        <h3>SPA-отдых</h3>
+        <p class="program__desc">Массаж тела, массаж лица и SPA для головы в одной программе.</p>
+        <ul class="program__list">
+          <li><span>Массаж тела</span><em>55 мин</em></li>
+          <li><span>Массаж лица</span><em>30 мин</em></li>
+          <li><span>SPA головы</span><em>30 мин</em></li>
+        </ul>
+      </div>
+      <div class="program__bar">
+        <a class="program__cta" href="#booking" data-program="SPA-отдых"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 3.33H12C12.74 3.33 13.33 3.93 13.33 4.67V12C13.33 12.74 12.74 13.33 12 13.33H4C3.26 13.33 2.67 12.74 2.67 12V4.67C2.67 3.93 3.26 3.33 4 3.33Z" stroke="#fff" stroke-width="1.125"/><path d="M2.67 6.67H13.33M6 2V4.67M10 2V4.67" stroke="#fff" stroke-width="1.125" stroke-linecap="round"/></svg>ЗАПИСАТЬСЯ</a>
+        <div class="program__price">3 500 ₽</div>
+      </div>
+    </article>
+
+    <article class="program">
+      <div class="program__img"><img src="img/p3.jpg" alt="Мытьё волос и маска для лица" loading="lazy"><div class="badge"><b>2</b><span>часа</span></div></div>
+      <div class="program__body">
+        <h3>Полное обновление</h3>
+        <p class="program__desc">Массаж тела, уход за лицом и волосами. Чай или вода после массажа.</p>
+        <ul class="program__list">
+          <li><span>Классический массаж тела</span><em>55 мин</em></li>
+          <li><span>Массаж лица и уходовая маска</span></li>
+          <li><span>Мытьё волос, питательная маска, сушка</span></li>
+        </ul>
+      </div>
+      <div class="program__bar">
+        <a class="program__cta" href="#booking" data-program="Полное обновление"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 3.33H12C12.74 3.33 13.33 3.93 13.33 4.67V12C13.33 12.74 12.74 13.33 12 13.33H4C3.26 13.33 2.67 12.74 2.67 12V4.67C2.67 3.93 3.26 3.33 4 3.33Z" stroke="#fff" stroke-width="1.125"/><path d="M2.67 6.67H13.33M6 2V4.67M10 2V4.67" stroke="#fff" stroke-width="1.125" stroke-linecap="round"/></svg>ЗАПИСАТЬСЯ</a>
+        <div class="program__price program__price--small">СТОИМОСТЬ ПО ПРАЙСУ</div>
+      </div>
+    </article>
+
+    <article class="program" id="abonement">
+      <div class="program__img"><img src="img/p4.jpg" alt="Стоунтерапия — массаж горячими камнями" loading="lazy"><div class="badge"><b>10</b><span>дней</span></div></div>
+      <div class="program__body">
+        <h3>SPA-абонемент</h3>
+        <p class="program__desc">Комплексный уход за телом, восстановление и полное расслабление.</p>
+        <ul class="program__list">
+          <li><span>Стоунтерапия — массаж горячими камнями</span></li>
+          <li><span>Баночный массаж</span></li>
+          <li><span>Медовый массаж</span></li>
+          <li><span>Процедуры для восстановления сил и тонуса</span></li>
+        </ul>
+      </div>
+      <div class="program__bar">
+        <a class="program__cta" href="#booking" data-program="SPA-абонемент"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 3.33H12C12.74 3.33 13.33 3.93 13.33 4.67V12C13.33 12.74 12.74 13.33 12 13.33H4C3.26 13.33 2.67 12.74 2.67 12V4.67C2.67 3.93 3.26 3.33 4 3.33Z" stroke="#fff" stroke-width="1.125"/><path d="M2.67 6.67H13.33M6 2V4.67M10 2V4.67" stroke="#fff" stroke-width="1.125" stroke-linecap="round"/></svg>ЗАПИСАТЬСЯ</a>
+        <div class="program__price">25 000 ₽</div>
+      </div>
+    </article>
+
+  </div>
+</section>
+
+<!-- ATMOSPHERE -->
+<section class="atmo">
+  <div class="atmo__inner">
+    <img src="img/lounge.jpg" alt="Камин-лаунж салона SP Damira" loading="lazy">
+    <div class="atmo__content">
+      <p class="atmo__label">ИНТЕРЬЕР</p>
+      <p class="atmo__title">Камин-лаунж<br>и кедровая фитобочка</p>
+    </div>
+  </div>
+</section>
+
+<!-- AMENITIES -->
+<section class="amen">
+  <ul class="amen__bar">
+    <li><svg width="40" height="40" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="20" fill="#F1EFF2"/><path d="M20 15L16 12L12 15V28H20M20 15L24 12L28 15V28H20M20 15V28" stroke="#7E5348" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Халат и тапочки</li>
+    <li><svg width="40" height="40" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="20" fill="#F1EFF2"/><path d="M20 11C23 15 26 17 26 21C26 22.59 25.37 24.12 24.24 25.24C23.12 26.37 21.59 27 20 27C18.41 27 16.88 26.37 15.76 25.24C14.63 24.12 14 22.59 14 21C14 18 16 16 17 14C18 16 19 17 20 17C20 15 19 13 20 11Z" stroke="#7E5348" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Камин-лаунж</li>
+    <li><svg width="40" height="40" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="20" fill="#F1EFF2"/><path d="M13 27C13 18 18 13 27 13C27 22 22 27 13 27ZM13 27L21 19" stroke="#7E5348" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Кедровая фитобочка</li>
+    <li><svg width="40" height="40" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="20" fill="#F1EFF2"/><path d="M12 26L16 14L20 22L24 14L28 26" stroke="#7E5348" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>ТЦ Аструм, м.&nbsp;Дубровка</li>
+  </ul>
+</section>
+
+<!-- 03 ЧТО ВАС ЖДЁТ -->
+<section class="expect" id="about">
+  <article class="feature">
+    <div class="feature__img"><img src="img/c1.jpg" alt="Гостья в халате у камина" loading="lazy"></div>
+    <div class="feature__body">
+      <p class="label">АТМОСФЕРА</p>
+      <h3 class="h3">Расслабляющая<br>атмосфера</h3>
+      <p class="feature__text">Камин-лаунж и кедровая фитобочка. Одноразовые принадлежности для комфорта, чай или вода после массажа.</p>
+      <ul class="feature__tags">
+        <li><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 3C13 7 17 9 17 14C17 15.33 16.47 16.6 15.54 17.54C14.6 18.47 13.33 19 12 19C10.67 19 9.4 18.47 8.46 17.54C7.53 16.6 7 15.33 7 14C7 11 9 10 9 7C11 8 12 10 12 12" stroke="#171717" stroke-width="1.3" stroke-linejoin="round"/></svg>Камин-лаунж</li>
+        <li><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M5 19C5 10 10 5 20 4C20 14 15 19 6 19" stroke="#171717" stroke-width="1.3"/><path d="M5 19L13 11" stroke="#171717" stroke-width="1.3"/></svg>Кедровая фитобочка</li>
+      </ul>
+    </div>
+  </article>
+  <article class="feature">
+    <div class="feature__img"><img src="img/c2.jpg" alt="Массаж плеч" loading="lazy"></div>
+    <div class="feature__body">
+      <p class="label">МАСТЕРА</p>
+      <h3 class="h3">Бережные техники<br>массажа</h3>
+      <p class="feature__text">В команде SP Damira 7 мастеров. Салон работает больше 4 лет в ТЦ Аструм у метро Дубровка.</p>
+      <ul class="feature__tags">
+        <li><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3.2" stroke="#171717" stroke-width="1.3"/><path d="M3 19C3.5 15.5 6 13.5 9 13.5C12 13.5 14.5 15.5 15 19" stroke="#171717" stroke-width="1.3"/><circle cx="17" cy="9" r="2.4" stroke="#171717" stroke-width="1.3"/><path d="M16.5 13.6C19 13.8 20.5 15.5 21 18.2" stroke="#171717" stroke-width="1.3"/></svg>7 мастеров</li>
+        <li><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 3V7M12 17V21M3 12H7M17 12H21M6 6L8.5 8.5M15.5 15.5L18 18M18 6L15.5 8.5M8.5 15.5L6 18" stroke="#171717" stroke-width="1.3" stroke-linecap="round"/></svg>Больше 4 лет</li>
+      </ul>
+    </div>
+  </article>
+  <article class="feature">
+    <div class="feature__img"><img src="img/c3.jpg" alt="Гостья с чаем в камин-лаунже" loading="lazy"></div>
+    <div class="feature__body">
+      <p class="label">ДЛЯ СЕБЯ</p>
+      <h3 class="h3">Время только<br>для себя</h3>
+      <p class="feature__text">SPA-программы на 2 часа: массаж тела, массаж лица, уход за кожей головы и волосами.</p>
+      <ul class="feature__tags">
+        <li><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#171717" stroke-width="1.3"/><path d="M12 7V12L15 14" stroke="#171717" stroke-width="1.3" stroke-linecap="round"/></svg>От 2 часов</li>
+      </ul>
+    </div>
+  </article>
+</section>
+
+<!-- 06 ОТЗЫВЫ -->
+<section class="reviews" id="reviews">
+  <div class="reviews__head">
+    <p class="reviews__caption">Только искренние слова<br>наших гостей</p>
+    <h2 class="h2">Почему гости<br>выбирают</h2>
+    <div class="reviews__nav">
+      <button class="arrow" data-dir="-1" aria-label="Назад"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M14 6L8 12L14 18" stroke="#171717" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="arrow arrow--accent" data-dir="1" aria-label="Вперёд"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M10 6L16 12L10 18" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>
+  <div class="reviews__track" id="track"></div>
+</section>
+
+<!-- 07 ЗАПИСЬ -->
+<section class="booking" id="booking">
+  <div class="booking__card">
+    <div class="booking__img"><img src="img/contact.jpg" alt="Кедровая фитобочка" loading="lazy"></div>
+    <div class="booking__body">
+      <p class="label">ЗАПИСЬ</p>
+      <h2 class="h3">Запишитесь<br>на SPA-программу</h2>
+      <p class="booking__text">Оставьте номер, и мы перезвоним.<br>Или позвоните: <a href="tel:+79800996391">+7 980 099-63-91</a>.</p>
+      <form class="form" id="form">
+        <input class="input" name="name" placeholder="Ваше имя" required>
+        <input class="input" name="phone" type="tel" placeholder="+7 (___) ___-__-__" required>
+        <div class="select">
+          <select class="input" name="program" id="program" required>
+            <option value="" disabled selected>Программа</option>
+            <option>Полное расслабление</option>
+            <option>SPA-отдых</option>
+            <option>Полное обновление</option>
+            <option>SPA-абонемент</option>
+          </select>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M6 9L12 15L18 9" stroke="#8D898F" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+        <button class="btn" type="submit">ОТПРАВИТЬ ЗАЯВКУ</button>
+        <p class="form__note">Нажимая кнопку, вы соглашаетесь с политикой обработки персональных данных</p>
+      </form>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- 08 FOOTER -->
+<footer class="footer" id="contacts">
+  <div class="footer__card">
+    <div class="footer__top">
+      <a class="footer__logo" href="#top"><img src="img/logo-gold.svg" alt="SP Damira"><span>Damira</span></a>
+      <ul class="footer__links">
+        <li><a href="#about">О САЛОНЕ</a></li>
+        <li><a href="#programs">ПРОГРАММЫ</a></li>
+        <li><a href="#abonement">АБОНЕМЕНТ</a></li>
+        <li><a href="#booking">ЗАПИСЬ</a></li>
+        <li><a href="#contacts">КОНТАКТЫ</a></li>
+      </ul>
+      <a class="footer__phone" href="tel:+79800996391">+7 980 099-63-91</a>
+    </div>
+    <div class="footer__bottom">
+      <p class="footer__addr">ТЦ АСТРУМ, М. ДУБРОВКА<br>МОСКВА</p>
+      <p class="footer__muted">ПОЛИТИКА КОНФИДЕНЦИАЛЬНОСТИ</p>
+      <p class="footer__legal">*INSTAGRAM ПРИНАДЛЕЖИТ META, ПРИЗНАННОЙ<br>ЭКСТРЕМИСТСКОЙ И ЗАПРЕЩЁННОЙ В РФ</p>
+      <div class="footer__icons">
+        <a class="icon-btn icon-btn--fill" href="tel:+79800996391" aria-label="Позвонить"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M3.75 3H6.75L8.25 6.75L6.38 7.88C7.18 9.5 8.5 10.82 10.13 11.63L11.25 9.75L15 11.25V14.25C15 14.65 14.84 15.03 14.56 15.31C14.28 15.59 13.9 15.75 13.5 15.75C10.57 15.57 7.82 14.33 5.74 12.26C3.67 10.18 2.43 7.43 2.25 4.5C2.25 4.1 2.41 3.72 2.69 3.44C2.97 3.16 3.35 3 3.75 3Z" stroke="#9A969C" stroke-width="1.4" stroke-linejoin="round"/></svg></a>
+        <a class="icon-btn icon-btn--fill" href="https://instagram.com/damira.zhanyshbekovna" target="_blank" rel="noopener" aria-label="Instagram*"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M6 2.25H12C14.07 2.25 15.75 3.93 15.75 6V12C15.75 14.07 14.07 15.75 12 15.75H6C3.93 15.75 2.25 14.07 2.25 12V6C2.25 3.93 3.93 2.25 6 2.25Z" stroke="#9A969C" stroke-width="1.4"/><circle cx="9" cy="9" r="3" stroke="#9A969C" stroke-width="1.4"/><circle cx="13.13" cy="4.88" r=".75" fill="#9A969C"/></svg></a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="main.js"></script>
+</body>
+</html>
