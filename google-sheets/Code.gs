@@ -17,6 +17,10 @@ var NOTIFY_EMAIL = '';
 var TG_TOKEN = '';
 // ID таблицы — нужно, только если скрипт создан отдельно, а не через «Расширения → Apps Script» в таблице.
 var SHEET_ID = '';
+// Защита от спама: заявок с одного телефона за 10 минут, всех заявок с сайта за час, дней вперёд для записи.
+var MAX_PER_PHONE = 3;
+var MAX_PER_HOUR = 40;
+var MAX_DAYS_AHEAD = 120;
 // =====================
 
 var SHEET_NAME = 'Заявки';
@@ -62,6 +66,15 @@ function normTime_(v) {
   var m = String(v || '').match(/(\d{1,2})[:.](\d{2})/);
   return m ? +m[1] * 60 + +m[2] : null;
 }
+// Текст в ячейку без формул: «=…», «+…», «-…», «@…» Таблица иначе посчитает формулой
+function safe_(v) { var s = String(v == null ? '' : v); return /^[=+\-@]/.test(s) ? "'" + s : s; }
+// Простой счётчик в кэше: не больше limit раз за окно (10 мин для телефона, 60 мин для всех)
+function rateOk_(key, limit) {
+  var c = CacheService.getScriptCache(), n = parseInt(c.get('rl_' + key), 10) || 0;
+  if (n >= limit) return false;
+  c.put('rl_' + key, String(n + 1), key === 'all' ? 3600 : 600);
+  return true;
+}
 function pad_(n) { return ('0' + n).slice(-2); }
 function hhmm_(min) { return pad_(Math.floor(min / 60)) + ':' + pad_(min % 60); }
 
@@ -104,8 +117,17 @@ function doGet(e) {
 function doPost(e) {
   var d;
   try { d = JSON.parse(e.postData.contents); } catch (err) { return json_({ok: false, error: 'bad_json'}); }
+  if (d.website) return json_({ok: true}); // скрытое поле-ловушка: его заполняют только спам-боты
   var name = String(d.name || '').slice(0, 100).trim(), phone = String(d.phone || '').slice(0, 40).trim();
   if (!name || !phone) return json_({ok: false, error: 'no_contacts'});
+  var digits = phone.replace(/\D/g, '');
+  if (digits.length < 10 || digits.length > 15) return json_({ok: false, error: 'bad_phone'});
+  if (d.date) {
+    var dd = normDate_(d.date), today = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
+    var maxDay = Utilities.formatDate(new Date(Date.now() + MAX_DAYS_AHEAD * 864e5), tz_(), 'yyyy-MM-dd');
+    if (!dd || dd < today || dd > maxDay) return json_({ok: false, error: 'bad_date'});
+  }
+  if (!rateOk_('p' + digits, MAX_PER_PHONE) || !rateOk_('all', MAX_PER_HOUR)) return json_({ok: false, error: 'too_many'});
 
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -119,14 +141,14 @@ function doPost(e) {
     row[COL.date] = date;
     row[COL.time] = start !== null ? hhmm_(start) : '';
     row[COL.min] = min || '';
-    row[COL.services] = String(d.services || '').slice(0, 500);
-    row[COL.total] = String(d.total || '').slice(0, 60);
-    row[COL.name] = name;
+    row[COL.services] = safe_(String(d.services || '').slice(0, 500));
+    row[COL.total] = safe_(String(d.total || '').slice(0, 60));
+    row[COL.name] = safe_(name);
     row[COL.phone] = "'" + phone; // апостроф — чтобы «+7…» не превратился в формулу
-    row[COL.comment] = String(d.comment || '').slice(0, 500);
-    row[COL.remind] = String(d.remind || '').slice(0, 60);
+    row[COL.comment] = safe_(String(d.comment || '').slice(0, 500));
+    row[COL.remind] = safe_(String(d.remind || '').slice(0, 60));
     row[COL.status] = 'Новая';
-    row[COL.source] = String(d.source || 'Сайт').slice(0, 60);
+    row[COL.source] = safe_(String(d.source || 'Сайт').slice(0, 60));
     sheet_().appendRow(row);
     SpreadsheetApp.flush();
   } finally {
@@ -264,14 +286,14 @@ function tgHandle_(m) {
   row[COL.date] = f.date;
   row[COL.time] = hhmm_(f.start);
   row[COL.min] = f.min;
-  row[COL.services] = f.services;
-  row[COL.total] = f.total;
-  row[COL.name] = f.name;
+  row[COL.services] = safe_(f.services);
+  row[COL.total] = safe_(f.total);
+  row[COL.name] = safe_(f.name);
   row[COL.phone] = f.phone ? "'" + f.phone : '';
-  row[COL.comment] = f.comment;
+  row[COL.comment] = safe_(f.comment);
   row[COL.remind] = '';
   row[COL.status] = 'Подтверждена';
-  row[COL.source] = 'Telegram: ' + who;
+  row[COL.source] = safe_('Telegram: ' + who);
   sheet_().appendRow(row);
   tgReply_(m, '✅ Записал: ' + tgWhen_(f) + ', ' + f.name + (f.services ? ', ' + f.services : '') + '.');
 }
