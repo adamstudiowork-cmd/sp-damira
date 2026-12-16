@@ -15,6 +15,8 @@ var DEFAULT_MIN = 60;
 var NOTIFY_EMAIL = '';
 // Telegram: токен бота от @BotFather. Группу скрипт найдёт сам — запустите функцию connectTelegram (см. README).
 var TG_TOKEN = '';
+// ID таблицы — нужно, только если скрипт создан отдельно, а не через «Расширения → Apps Script» в таблице.
+var SHEET_ID = '';
 // =====================
 
 var SHEET_NAME = 'Заявки';
@@ -23,8 +25,10 @@ var COL = {created: 0, date: 1, time: 2, min: 3, services: 4, total: 5, name: 6,
 // Записи с таким статусом не занимают время (регистр не важен).
 var FREE_STATUSES = ['отменена', 'отмена', 'отменено'];
 
+function ss_() { return SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet(); }
+
 function sheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = ss_();
   var sh = ss.getSheetByName(SHEET_NAME);
   if (!sh) {
     sh = ss.insertSheet(SHEET_NAME, 0);
@@ -42,7 +46,7 @@ function sheet_() {
 // Запустите один раз вручную (кнопка «Выполнить»), чтобы создать лист и выдать доступы.
 function setup() { sheet_(); }
 
-function tz_() { return SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'Europe/Moscow'; }
+function tz_() { return ss_().getSpreadsheetTimeZone() || 'Europe/Moscow'; }
 
 // Дата из ячейки → 'yyyy-MM-dd' (понимает и текст «17.12.2026», и дату Таблицы)
 function normDate_(v) {
@@ -136,7 +140,7 @@ function doPost(e) {
       MailApp.sendEmail(NOTIFY_EMAIL, 'Новая заявка с сайта: ' + name,
         [d.date ? 'Визит: ' + date + ' ' + d.time : 'Без даты (просят перезвонить)', 'Услуги: ' + (d.services || '—'),
          'Имя: ' + name, 'Телефон: ' + phone, d.comment ? 'Комментарий: ' + d.comment : ''].join('\n') +
-        '\n\n' + SpreadsheetApp.getActiveSpreadsheet().getUrl());
+        '\n\n' + ss_().getUrl());
     } catch (err) {}
   }
   return json_({ok: true});
