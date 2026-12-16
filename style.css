@@ -229,6 +229,8 @@ button{font:inherit;border:0;background:none;cursor:pointer;color:inherit}
 .slot:hover:not(:disabled){background:#eae8ec}
 .slot:disabled{color:#c6c3c8;cursor:default}
 .slot.is-sel,.slot.is-sel:hover:not(:disabled){background:var(--brown);color:#fff}
+.slot.is-busy{text-decoration:line-through;background:transparent;border:1px dashed #e0dde2}
+.slots__hint--warn{color:var(--brown);background:#f3e6d6;border-radius:12px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}
 .tab{padding:10px 16px;border-radius:100px;background:var(--input);font-size:14px;transition:background .2s}
 .tab.is-on{background:var(--brown);color:#fff}
