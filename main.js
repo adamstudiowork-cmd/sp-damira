@@ -66,12 +66,32 @@ document.querySelectorAll('input[type=tel]').forEach(maskPhone);
 
 const WA = 'https://wa.me/79800996391?text=';
 
+/* ================= GOOGLE ТАБЛИЦА =================
+   Адрес веб-приложения Apps Script (google-sheets/Code.gs). Пока пусто — заявки уходят только в WhatsApp. */
+const SHEET_URL = '';
+
+// Отправить заявку в таблицу. Ответ: {ok:true} | {ok:false, error:'busy'} | null (нет связи / не настроено)
+async function saveToSheet(data){
+  if (!SHEET_URL) return null;
+  try {
+    const r = await fetch(SHEET_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(data)});
+    return await r.json();
+  } catch (err) { return null; }
+}
+// Открыть WhatsApp так, чтобы браузер не заблокировал окно, пока ждём ответа таблицы
+function openWa(){
+  const w = window.open('', '_blank');
+  if (w) try { w.document.write('<p style="font:16px sans-serif;padding:24px">Открываем WhatsApp…</p>'); } catch (e) {}
+  return {go: msg => { const url = WA + encodeURIComponent(msg); w ? (w.location.href = url) : (location.href = url); }, close: () => w && w.close()};
+}
+
 // Заявка из блока «Запись»: открывает WhatsApp салона с заполненным сообщением
 document.getElementById('form').addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target;
   const msg = `Здравствуйте! Хочу записаться.\nИмя: ${f.name.value}\nТелефон: ${f.phone.value}\nУслуга: ${f.program.value}`;
-  window.open(WA + encodeURIComponent(msg), '_blank');
+  const wa = openWa();
+  saveToSheet({source:'Сайт: перезвонить', name:f.name.value, phone:f.phone.value, services:f.program.value}).then(() => wa.go(msg));
 });
 
 /* ================= ОНЛАЙН-ЗАПИСЬ (попап) ================= */
@@ -108,10 +128,30 @@ const bk = document.getElementById('bk');
 const today = new Date(); today.setHours(0,0,0,0);
 const st = {step:1, view:new Date(today.getFullYear(), today.getMonth(), 1), date:null, time:null, tab:'SPA-программы', picked:new Set()};
 
+// Занятое время из таблицы: {cap, list:[{date:'2026-12-17', start:600, min:120}]}
+const busy = {cap:1, list:[], loading:false};
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const toMin = t => { const [h,m] = t.split(':').map(Number); return h * 60 + m; };
+async function loadBusy(){
+  if (!SHEET_URL) return;
+  busy.loading = true; if (st.step === 1) renderSlots();
+  try {
+    const r = await (await fetch(SHEET_URL)).json();
+    if (r && r.ok) { busy.cap = r.cap || 1; busy.list = r.busy.map(b => ({date:b.date, start:toMin(b.start), min:b.min})); }
+  } catch (err) {}
+  busy.loading = false;
+  if (st.step === 1) { if (st.date && st.time && isBusy(st.date, st.time, 1)) st.time = null; renderSlots(); }
+}
+// Занято ли время t в день d, если визит длится min минут
+function isBusy(d, t, min){
+  const key = ymd(d), s = toMin(t);
+  return busy.list.filter(b => b.date === key && s < b.start + b.min && b.start < s + min).length >= busy.cap;
+}
+
 function openBk(service){
   if (service) { st.picked = new Set([service]); st.tab = Object.keys(SERVICES).find(k => SERVICES[k].some(s => s.name === service)) || st.tab; }
   bk.hidden = false; document.body.classList.add('bk-open');
-  go(1);
+  go(1); loadBusy();
 }
 function closeBk(){ bk.hidden = true; document.body.classList.remove('bk-open'); }
 document.querySelectorAll('[data-book]').forEach(el => el.addEventListener('click', e => { e.preventDefault(); openBk(el.dataset.book || null); }));
@@ -157,12 +197,13 @@ function renderSlots(){
   if (!st.date) { box.innerHTML = '<p class="slots__hint">Выберите дату, чтобы увидеть время</p>'; }
   else {
     const now = new Date();
-    box.innerHTML = Object.entries(SLOTS).map(([part, times]) => `
+    box.innerHTML = (st.warn ? '<p class="slots__hint slots__hint--warn">Это время уже занято. Выберите, пожалуйста, другое.</p>' : '') + (busy.loading ? '<p class="slots__hint">Проверяем свободное время…</p>' : '') + Object.entries(SLOTS).map(([part, times]) => `
       <div class="slots__group"><p class="slots__label">${part.toUpperCase()}</p><div class="slots__row">${
         times.map(t => { const [h,mi] = t.split(':'); const dt = new Date(st.date); dt.setHours(h, mi);
-          return `<button type="button" class="slot${st.time === t ? ' is-sel' : ''}" data-t="${t}" ${dt < now ? 'disabled' : ''}>${t}</button>`; }).join('')
+          const taken = isBusy(st.date, t, 1);
+          return `<button type="button" class="slot${st.time === t ? ' is-sel' : ''}${taken ? ' is-busy' : ''}" data-t="${t}" ${dt < now || taken ? 'disabled' : ''} ${taken ? 'title="Время занято"' : ''}>${t}</button>`; }).join('')
       }</div></div>`).join('');
-    box.querySelectorAll('.slot:not([disabled])').forEach(b => b.addEventListener('click', () => { st.time = b.dataset.t; renderSlots(); }));
+    box.querySelectorAll('.slot:not([disabled])').forEach(b => b.addEventListener('click', () => { st.time = b.dataset.t; st.warn = false; renderSlots(); }));
   }
   document.getElementById('toStep2').disabled = !(st.date && st.time);
 }
@@ -213,9 +254,12 @@ function renderVisit(){
   document.getElementById('totalPrice').textContent = sum.priceText;
 }
 document.getElementById('vEdit').addEventListener('click', () => go(1));
-document.getElementById('bkForm').addEventListener('submit', e => {
+document.getElementById('bkForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const f = e.target, sum = summary();
+  const f = e.target, sum = summary(), btn = f.querySelector('[type=submit]');
+  if (btn.disabled) return;
+  // время могло оказаться занятым с учётом длительности выбранных услуг
+  if (isBusy(st.date, st.time, sum.min || 60)) return busyBack();
   const msg = [
     'Здравствуйте! Хочу записаться онлайн.',
     `Дата: ${dateText()}, ${timeRange()}`,
@@ -226,6 +270,19 @@ document.getElementById('bkForm').addEventListener('submit', e => {
     f.comment.value ? `Комментарий: ${f.comment.value}` : '',
     `Напоминание: ${f.remind.value}`,
   ].filter(Boolean).join('\n');
-  window.open(WA + encodeURIComponent(msg), '_blank');
+  const wa = openWa();
+  btn.disabled = true; btn.textContent = 'ОТПРАВЛЯЕМ…';
+  const res = await saveToSheet({
+    source:'Сайт: онлайн-запись', date:ymd(st.date), time:st.time, min:sum.min || '',
+    services:sum.items.map(s => s.name).join(', '), total:sum.priceText,
+    name:f.name.value, phone:f.phone.value, comment:f.comment.value, remind:f.remind.value,
+  });
+  btn.disabled = false; btn.textContent = 'ЗАПИСАТЬСЯ';
+  if (res && res.ok === false && res.error === 'busy') { wa.close(); return busyBack(); }
+  wa.go(msg);
   go(4);
 });
+// Время заняли: вернуть на выбор даты и показать актуальные слоты
+function busyBack(){
+  st.time = null; st.warn = true; go(1); loadBusy();
+}
