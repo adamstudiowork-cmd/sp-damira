@@ -223,13 +223,14 @@ function setupBot() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'pollTelegram') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('pollTelegram').timeBased().everyMinutes(1).create();
   tgApi_('setMyCommands', {commands: [
-    {command: 'new', description: 'Добавить запись'},
+    {command: 'new', description: 'Добавить запись кнопками'},
+    {command: 'template', description: 'Добавить запись шаблоном'},
     {command: 'today', description: 'Записи на сегодня'},
     {command: 'tomorrow', description: 'Записи на завтра'},
     {command: 'help', description: 'Как пользоваться'}
   ]});
   pollTelegram();
-  tgSend_('🤖 Бот принимает записи. Отправьте /new, чтобы получить шаблон.');
+  tgSend_('🤖 Бот принимает записи. /new — запись кнопками, /template — шаблоном.');
 }
 
 function pollTelegram() {
@@ -239,14 +240,20 @@ function pollTelegram() {
   try {
     var props = PropertiesService.getScriptProperties();
     var offset = Number(props.getProperty('TG_OFFSET') || 0);
-    var res = tgApi_('getUpdates', {offset: offset, timeout: 0, allowed_updates: ['message', 'my_chat_member']});
+    var res = tgApi_('getUpdates', {offset: offset, timeout: 0, allowed_updates: ['message', 'callback_query', 'my_chat_member']});
     if (!res.ok) return;
     (res.result || []).forEach(function (u) {
       offset = u.update_id + 1;
       props.setProperty('TG_OFFSET', String(offset));
+      if (u.callback_query) {
+        var q = u.callback_query;
+        if (!q.message || String(q.message.chat.id) !== String(tgChat_())) return;
+        try { wzCallback_(q); } catch (err) { tgApi_('answerCallbackQuery', {callback_query_id: q.id, text: 'Ошибка: ' + err.message, show_alert: true}); }
+        return;
+      }
       var m = u.message;
       if (!m || !m.text || String(m.chat.id) !== String(tgChat_())) return;
-      try { tgHandle_(m); } catch (err) { tgReply_(m, '⚠️ Ошибка: ' + err.message); }
+      try { if (!wzText_(m)) tgHandle_(m); } catch (err) { tgReply_(m, '⚠️ Ошибка: ' + err.message); }
     });
   } finally { lock.releaseLock(); }
 }
@@ -261,8 +268,9 @@ function tgHandle_(m) {
   var text = m.text.trim();
   var cmd = (text.match(/^\/(\w+)/) || [])[1];
   if (cmd) cmd = cmd.toLowerCase();
-  if (cmd === 'new' || cmd === 'start' || cmd === 'help') {
-    return tgReply_(m, 'Скопируйте шаблон, замените данные и отправьте сюда одним сообщением ' +
+  if (cmd === 'new' || cmd === 'add') return wzStart_(m);
+  if (cmd === 'template' || cmd === 'start' || cmd === 'help') {
+    return tgReply_(m, (cmd === 'template' ? '' : '/new — запись кнопками (дата → услуга → время → имя → телефон).\n\nИли шаблоном. ') + 'Скопируйте шаблон, замените данные и отправьте сюда одним сообщением ' +
       '(обязательно: дата, время, имя; длительность в минутах, по умолчанию ' + DEFAULT_MIN + '):\n\n' + TG_TEMPLATE +
       '\n\n/today — записи на сегодня, /tomorrow — на завтра.');
   }
@@ -276,11 +284,16 @@ function tgHandle_(m) {
   if (!f.date) return tgReply_(m, 'Не понял дату. Пример: «Дата: 20.12» или «Дата: 20.12.2026».');
   if (f.start === null) return tgReply_(m, 'Не понял время. Пример: «Время: 14:00».');
   if (!f.name) return tgReply_(m, 'Укажите имя: «Имя: Анна».');
-  var who = [m.from.first_name, m.from.last_name].filter(Boolean).join(' ') || 'администратор';
-
-  if (overlaps_(bookings_(f.date), f.date, f.start, f.min)) {
+  if (!tgAdd_(f, m.from)) {
     return tgReply_(m, '⛔ ' + tgWhen_(f) + ' уже занято (' + MAX_PER_SLOT + ' записи). Если всё равно нужно — добавьте строку в таблицу вручную.');
   }
+  tgReply_(m, '✅ Записал: ' + tgWhen_(f) + ', ' + f.name + (f.services ? ', ' + f.services : '') + '.');
+}
+
+// Запись в таблицу из Telegram. false — время занято.
+function tgAdd_(f, from) {
+  var who = [from.first_name, from.last_name].filter(Boolean).join(' ') || 'администратор';
+  if (overlaps_(bookings_(f.date), f.date, f.start, f.min)) return false;
   var row = [];
   row[COL.created] = Utilities.formatDate(new Date(), tz_(), 'dd.MM.yyyy HH:mm');
   row[COL.date] = f.date;
@@ -295,7 +308,8 @@ function tgHandle_(m) {
   row[COL.status] = 'Подтверждена';
   row[COL.source] = safe_('Telegram: ' + who);
   sheet_().appendRow(row);
-  tgReply_(m, '✅ Записал: ' + tgWhen_(f) + ', ' + f.name + (f.services ? ', ' + f.services : '') + '.');
+  SpreadsheetApp.flush();
+  return true;
 }
 
 function tgWhen_(f) { return f.date.split('-').reverse().join('.') + ' в ' + hhmm_(f.start) + ' (' + f.min + ' мин)'; }
@@ -338,4 +352,142 @@ function tgDayList_(date) {
     var t = normTime_(r[COL.time]);
     return (t === null ? '—' : hhmm_(t)) + ' · ' + r[COL.name] + (r[COL.services] ? ' · ' + r[COL.services] : '') + (r[COL.phone] ? ' · ' + r[COL.phone] : '');
   }).join('\n');
+}
+
+
+// ===== ЗАПИСЬ КНОПКАМИ (/new) =====
+// Время, которое бот предлагает кнопками: с WZ_FROM до WZ_TO с шагом WZ_STEP минут.
+var WZ_FROM = '09:00', WZ_TO = '21:00', WZ_STEP = 30;
+// Услуги для кнопок: название, минуты, цена (как на сайте).
+var WZ_SERVICES = [
+  ['Полное расслабление', 125, 5000], ['SPA-отдых', 120, 3500], ['Полное обновление', 120, ''],
+  ['Лимфодренажный массаж', 55, 2500], ['Антицеллюлитный массаж', 50, 3000], ['Массаж для беременных', 55, 2000],
+  ['Массаж спины', 35, 1000], ['Массаж шеи', 35, 1200], ['SPA-массаж головы', 35, 999],
+  ['Скульптурный массаж лица', 55, 2500], ['Буккальный массаж', 40, 1800], ['Другое', DEFAULT_MIN, '']
+];
+var WZ_DAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+
+function wzKey_(chat, user) { return 'wz_' + chat + '_' + user; }
+function wzGet_(chat, user) { var v = CacheService.getScriptCache().get(wzKey_(chat, user)); return v ? JSON.parse(v) : null; }
+function wzPut_(chat, user, st) { CacheService.getScriptCache().put(wzKey_(chat, user), JSON.stringify(st), 3600); }
+function wzDel_(chat, user) { CacheService.getScriptCache().remove(wzKey_(chat, user)); }
+function wzBtn_(text, data) { return {text: text, callback_data: 'w|' + data}; }
+function wzRows_(btns, n) { var out = []; for (var i = 0; i < btns.length; i += n) out.push(btns.slice(i, i + n)); return out; }
+function wzCancelRow_() { return [wzBtn_('❌ Отмена', 'x')]; }
+function wzDateText_(iso) { return iso.split('-').reverse().slice(0, 2).join('.'); }
+
+function wzSummary_(st) {
+  var s = [];
+  if (st.date) s.push('📅 ' + st.date.split('-').reverse().join('.'));
+  if (st.svc !== undefined && st.svc !== null) s.push('💆 ' + WZ_SERVICES[st.svc][0] + ' (' + st.min + ' мин' + (WZ_SERVICES[st.svc][2] ? ', ' + WZ_SERVICES[st.svc][2] + ' ₽' : '') + ')');
+  if (st.start !== undefined && st.start !== null) s.push('🕐 ' + hhmm_(st.start));
+  if (st.name) s.push('👤 ' + st.name);
+  if (st.phone) s.push('📞 ' + st.phone);
+  return s.length ? s.join('\n') + '\n\n' : '';
+}
+
+// Экран шага: текст + кнопки
+function wzView_(st) {
+  var head = '➕ Новая запись (' + st.who + ')\n' + wzSummary_(st), kb;
+  if (st.step === 'date') {
+    var btns = [];
+    for (var i = 0; i < 14; i++) {
+      var d = new Date(); d.setDate(d.getDate() + i);
+      var iso = Utilities.formatDate(d, tz_(), 'yyyy-MM-dd');
+      var label = i === 0 ? 'Сегодня' : i === 1 ? 'Завтра' : WZ_DAYS[Number(Utilities.formatDate(d, tz_(), 'u')) % 7] + ' ' + wzDateText_(iso);
+      btns.push(wzBtn_(label, 'd|' + iso));
+    }
+    kb = wzRows_(btns, 3).concat([wzCancelRow_()]);
+    return {text: head + 'Выберите дату:', kb: kb};
+  }
+  if (st.step === 'svc') {
+    kb = WZ_SERVICES.map(function (s, i) { return [wzBtn_(s[0] + ' · ' + s[1] + ' мин' + (s[2] ? ' · ' + s[2] + ' ₽' : ''), 's|' + i)]; });
+    kb.push([wzBtn_('⬅️ Назад', 'b'), wzBtn_('❌ Отмена', 'x')]);
+    return {text: head + 'Выберите услугу:', kb: kb};
+  }
+  if (st.step === 'time') {
+    var list = bookings_(st.date), from = normTime_(WZ_FROM), to = normTime_(WZ_TO), tb = [];
+    var nowMin = -1;
+    if (st.date === Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd')) nowMin = normTime_(Utilities.formatDate(new Date(), tz_(), 'HH:mm'));
+    for (var t = from; t <= to; t += WZ_STEP) {
+      if (t <= nowMin) continue;
+      tb.push(overlaps_(list, st.date, t, st.min) ? wzBtn_('⛔ ' + hhmm_(t), 'f') : wzBtn_(hhmm_(t), 't|' + t));
+    }
+    kb = wzRows_(tb, 4).concat([[wzBtn_('⬅️ Назад', 'b'), wzBtn_('❌ Отмена', 'x')]]);
+    return {text: head + (tb.length ? 'Выберите время (⛔ — уже ' + MAX_PER_SLOT + ' записи):' : 'На этот день свободного времени нет.'), kb: kb};
+  }
+  if (st.step === 'name') return {text: head + '✍️ Напишите имя клиента следующим сообщением.', kb: [[wzBtn_('⬅️ Назад', 'b'), wzBtn_('❌ Отмена', 'x')]]};
+  if (st.step === 'phone') return {text: head + '✍️ Напишите телефон клиента следующим сообщением (или нажмите «Без телефона»).', kb: [[wzBtn_('Без телефона', 'p')], [wzBtn_('⬅️ Назад', 'b'), wzBtn_('❌ Отмена', 'x')]]};
+  return {text: head + 'Всё верно?', kb: [[wzBtn_('✅ Записать', 'ok')], [wzBtn_('⬅️ Назад', 'b'), wzBtn_('❌ Отмена', 'x')]]};
+}
+
+var WZ_ORDER = ['date', 'svc', 'time', 'name', 'phone', 'confirm'];
+
+// Показать шаг: новым сообщением (fresh) или правкой текущего
+function wzShow_(chat, user, st, fresh) {
+  var v = wzView_(st), markup = {inline_keyboard: v.kb};
+  if (!fresh && st.msg) {
+    var r = tgApi_('editMessageText', {chat_id: chat, message_id: st.msg, text: v.text, reply_markup: markup});
+    if (r.ok || /not modified/.test(r.description || '')) { wzPut_(chat, user, st); return; }
+  }
+  var res = tgApi_('sendMessage', {chat_id: chat, text: v.text, reply_markup: markup});
+  if (res.ok) st.msg = res.result.message_id;
+  wzPut_(chat, user, st);
+}
+
+function wzStart_(m) {
+  var who = [m.from.first_name, m.from.last_name].filter(Boolean).join(' ') || 'администратор';
+  wzShow_(m.chat.id, m.from.id, {step: 'date', who: who}, true);
+}
+
+function wzCallback_(q) {
+  var chat = q.message.chat.id, user = q.from.id, parts = String(q.data || '').split('|');
+  var ans = function (text, alert) { tgApi_('answerCallbackQuery', {callback_query_id: q.id, text: text || '', show_alert: !!alert}); };
+  if (parts[0] !== 'w') return ans();
+  var st = wzGet_(chat, user);
+  if (!st || st.msg !== q.message.message_id) return ans('Эта запись устарела или её начал другой сотрудник. Отправьте /new.', true);
+  var a = parts[1];
+  if (a === 'x') {
+    wzDel_(chat, user);
+    tgApi_('editMessageText', {chat_id: chat, message_id: st.msg, text: '❌ Запись отменена.'});
+    return ans('Отменено');
+  }
+  if (a === 'f') return ans('Это время занято', false);
+  if (a === 'b') {
+    var i = WZ_ORDER.indexOf(st.step);
+    st.step = WZ_ORDER[Math.max(0, i - 1)];
+    if (st.step === 'time') st.start = null;
+    wzShow_(chat, user, st); return ans();
+  }
+  if (a === 'd') { st.date = parts[2]; st.step = 'svc'; }
+  else if (a === 's') { st.svc = Number(parts[2]); st.min = WZ_SERVICES[st.svc][1]; st.step = 'time'; }
+  else if (a === 't') { st.start = Number(parts[2]); st.step = 'name'; }
+  else if (a === 'p') { st.phone = ''; st.step = 'confirm'; }
+  else if (a === 'ok') {
+    var svc = WZ_SERVICES[st.svc];
+    var f = {date: st.date, start: st.start, min: st.min, services: svc[0] === 'Другое' ? '' : svc[0], total: svc[2] ? svc[2] + ' ₽' : '',
+             name: st.name, phone: st.phone || '', comment: ''};
+    if (!tgAdd_(f, q.from)) { st.step = 'time'; st.start = null; wzShow_(chat, user, st); return ans('Пока выбирали, это время заняли. Выберите другое.', true); }
+    wzDel_(chat, user);
+    tgApi_('editMessageText', {chat_id: chat, message_id: st.msg, text: '✅ Записано (' + st.who + ')\n' + wzSummary_(st).trim()});
+    return ans('Записано');
+  }
+  wzShow_(chat, user, st);
+  ans();
+}
+
+// Текст, который ждёт мастер (имя/телефон). true — сообщение обработано.
+function wzText_(m) {
+  if (/^\//.test(m.text)) return false;
+  var st = wzGet_(m.chat.id, m.from.id);
+  if (!st || (st.step !== 'name' && st.step !== 'phone')) return false;
+  var t = m.text.trim();
+  if (st.step === 'name') { st.name = t.slice(0, 100); st.step = 'phone'; }
+  else {
+    var digits = t.replace(/\D/g, '');
+    if (t !== '-' && (digits.length < 10 || digits.length > 15)) { tgReply_(m, 'Не похоже на телефон. Напишите номер, например +7 900 123-45-67, или «-», если без телефона.'); return true; }
+    st.phone = t === '-' ? '' : t.slice(0, 40); st.step = 'confirm';
+  }
+  wzShow_(m.chat.id, m.from.id, st, true); // новым сообщением, чтобы кнопки были внизу чата
+  return true;
 }
