@@ -68,7 +68,7 @@ const WA = 'https://wa.me/79800996391?text=';
 
 /* ================= GOOGLE ТАБЛИЦА =================
    Адрес веб-приложения Apps Script (google-sheets/Code.gs). Пока пусто — заявки уходят только в WhatsApp. */
-const SHEET_URL = '';
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbz6qnzFOq7MgQuYlNWuwiOSaq17yvrzOSj0Hh3rMdINOgHkH_sFO2WF5Mo8abwRv1ym/exec';
 
 // Отправить заявку в таблицу. Ответ: {ok:true} | {ok:false, error:'busy'} | null (нет связи / не настроено)
 async function saveToSheet(data){
