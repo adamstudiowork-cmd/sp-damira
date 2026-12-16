@@ -129,7 +129,7 @@ const today = new Date(); today.setHours(0,0,0,0);
 const st = {step:1, view:new Date(today.getFullYear(), today.getMonth(), 1), date:null, time:null, tab:'SPA-программы', picked:new Set()};
 
 // Занятое время из таблицы: {cap, list:[{date:'2026-12-17', start:600, min:120}]}
-const busy = {cap:1, list:[], loading:false};
+const busy = {cap:4, list:[], loading:false};
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const toMin = t => { const [h,m] = t.split(':').map(Number); return h * 60 + m; };
 async function loadBusy(){

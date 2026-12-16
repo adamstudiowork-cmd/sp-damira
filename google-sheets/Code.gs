@@ -8,11 +8,13 @@
 // ===== НАСТРОЙКИ =====
 // Сколько клиентов салон может принять в одно и то же время.
 // 1 — каждое время занимается одной записью. Если работают несколько мастеров, поставьте их число.
-var MAX_PER_SLOT = 1;
+var MAX_PER_SLOT = 4;
 // Сколько минут считать занятым, если длительность у записи не указана (например, добавили вручную).
 var DEFAULT_MIN = 60;
 // Почта для уведомлений о новой заявке. Оставьте '' — уведомлений не будет.
 var NOTIFY_EMAIL = '';
+// Telegram: токен бота от @BotFather. Группу скрипт найдёт сам — запустите функцию connectTelegram (см. README).
+var TG_TOKEN = '';
 // =====================
 
 var SHEET_NAME = 'Заявки';
@@ -127,6 +129,8 @@ function doPost(e) {
     lock.releaseLock();
   }
 
+  try { tgSend_(tgText_(d, date, start !== null ? hhmm_(start) : '', name, phone)); } catch (err) {}
+
   if (NOTIFY_EMAIL) {
     try {
       MailApp.sendEmail(NOTIFY_EMAIL, 'Новая заявка с сайта: ' + name,
@@ -136,4 +140,51 @@ function doPost(e) {
     } catch (err) {}
   }
   return json_({ok: true});
+}
+
+// ===== TELEGRAM =====
+function tgChat_() { return PropertiesService.getScriptProperties().getProperty('TG_CHAT_ID'); }
+
+function tgApi_(method, payload) {
+  var r = UrlFetchApp.fetch('https://api.telegram.org/bot' + TG_TOKEN + '/' + method, {
+    method: 'post', contentType: 'application/json', payload: JSON.stringify(payload || {}), muteHttpExceptions: true
+  });
+  return JSON.parse(r.getContentText());
+}
+
+function tgSend_(text) {
+  if (!TG_TOKEN || !tgChat_()) return;
+  tgApi_('sendMessage', {chat_id: tgChat_(), text: text, disable_web_page_preview: true});
+}
+
+function tgText_(d, date, time, name, phone) {
+  var when = date ? date.split('-').reverse().join('.') + (time ? ' в ' + time : '') : 'без даты — просят перезвонить';
+  return [
+    '🌿 Новая заявка с сайта',
+    'Визит: ' + when + (d.min ? ' (' + d.min + ' мин)' : ''),
+    d.services ? 'Услуги: ' + d.services : '',
+    d.total ? 'Сумма: ' + d.total : '',
+    'Имя: ' + name,
+    'Телефон: ' + phone,
+    d.comment ? 'Комментарий: ' + d.comment : '',
+    d.remind ? 'Напоминание: ' + d.remind : '',
+    'Источник: ' + (d.source || 'Сайт')
+  ].filter(String).join('\n');
+}
+
+// Запустите вручную после того, как добавили бота в группу и написали в группе любое сообщение.
+// Скрипт найдёт группу, запомнит её и пришлёт туда тестовое сообщение.
+function connectTelegram() {
+  if (!TG_TOKEN) throw new Error('Сначала вставьте токен бота в TG_TOKEN в начале кода и сохраните.');
+  var res = tgApi_('getUpdates', {allowed_updates: ['message', 'my_chat_member', 'channel_post']});
+  if (!res.ok) throw new Error('Telegram не принял токен: ' + res.description);
+  var chat = null;
+  (res.result || []).forEach(function (u) {
+    var c = (u.my_chat_member || u.message || u.channel_post || {}).chat;
+    if (c && c.type !== 'private') chat = c;
+  });
+  if (!chat) throw new Error('Группа не найдена. Добавьте бота в группу (или удалите и добавьте заново), напишите в группе /start и запустите ещё раз.');
+  PropertiesService.getScriptProperties().setProperty('TG_CHAT_ID', String(chat.id));
+  tgSend_('✅ Бот подключён: заявки с сайта SP Damira будут приходить сюда.');
+  Logger.log('Подключена группа: ' + chat.title + ' (' + chat.id + ')');
 }
