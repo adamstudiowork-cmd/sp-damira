@@ -36,31 +36,196 @@ document.querySelectorAll('.arrow').forEach(b => b.addEventListener('click', () 
 // Закрывать мобильное меню при переходе по ссылке
 document.querySelectorAll('.nav__links a').forEach(a => a.addEventListener('click', () => document.body.classList.remove('menu-open')));
 
-// «Записаться» в карточке программы — подставить программу в форму
-const select = document.getElementById('program');
-document.querySelectorAll('[data-program]').forEach(a => a.addEventListener('click', () => { select.value = a.dataset.program; }));
+// Прайс-лист: раскрытие строк
+document.querySelectorAll('.price__row').forEach(btn => btn.addEventListener('click', () => {
+  const item = btn.parentElement;
+  const open = !item.classList.contains('is-open');
+  item.classList.toggle('is-open', open);
+  btn.setAttribute('aria-expanded', open);
+}));
 
 // Маска телефона
-const phone = document.querySelector('input[name=phone]');
-phone.addEventListener('input', () => {
-  let d = phone.value.replace(/\D/g, '');
-  if (d.startsWith('8')) d = '7' + d.slice(1);
-  if (!d.startsWith('7')) d = '7' + d;
-  d = d.slice(0, 11);
-  const p = [d.slice(1,4), d.slice(4,7), d.slice(7,9), d.slice(9,11)];
-  let v = '+7';
-  if (p[0]) v += ' (' + p[0];
-  if (p[0].length === 3) v += ')';
-  if (p[1]) v += ' ' + p[1];
-  if (p[2]) v += '-' + p[2];
-  if (p[3]) v += '-' + p[3];
-  phone.value = v;
-});
+function maskPhone(input){
+  input.addEventListener('input', () => {
+    let d = input.value.replace(/\D/g, '');
+    if (!d) { input.value = ''; return; }
+    if (d.startsWith('8')) d = '7' + d.slice(1);
+    if (!d.startsWith('7')) d = '7' + d;
+    d = d.slice(0, 11);
+    const p = [d.slice(1,4), d.slice(4,7), d.slice(7,9), d.slice(9,11)];
+    let v = '+7';
+    if (p[0]) v += ' (' + p[0];
+    if (p[0].length === 3) v += ')';
+    if (p[1]) v += ' ' + p[1];
+    if (p[2]) v += '-' + p[2];
+    if (p[3]) v += '-' + p[3];
+    input.value = v;
+  });
+}
+document.querySelectorAll('input[type=tel]').forEach(maskPhone);
 
-// Заявка: открывает WhatsApp салона с заполненным сообщением
+const WA = 'https://wa.me/79800996391?text=';
+
+// Заявка из блока «Запись»: открывает WhatsApp салона с заполненным сообщением
 document.getElementById('form').addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target;
-  const msg = `Здравствуйте! Хочу записаться.\nИмя: ${f.name.value}\nТелефон: ${f.phone.value}\nПрограмма: ${f.program.value}`;
-  window.open('https://wa.me/79800996391?text=' + encodeURIComponent(msg), '_blank');
+  const msg = `Здравствуйте! Хочу записаться.\nИмя: ${f.name.value}\nТелефон: ${f.phone.value}\nУслуга: ${f.program.value}`;
+  window.open(WA + encodeURIComponent(msg), '_blank');
+});
+
+/* ================= ОНЛАЙН-ЗАПИСЬ (попап) ================= */
+const SERVICES = {
+  'SPA-программы': [
+    {name:'Полное расслабление', min:125, price:5000, note:'125 мин · Классический массаж, массаж лица, SPA-массаж кожи головы и фитобочка'},
+    {name:'SPA-отдых', min:120, price:3500, note:'2 часа · Массаж тела, массаж лица и SPA для головы'},
+    {name:'Полное обновление', min:120, price:null, note:'2 часа · Массаж тела, уход за лицом и волосами'},
+  ],
+  'Массаж': [
+    {group:'МАССАЖ ТЕЛА'},
+    {name:'Лимфодренажный', min:55, price:2500},
+    {name:'Антицеллюлитный', min:50, price:3000},
+    {name:'Для беременных', min:55, price:2000},
+    {name:'Массаж спины', min:35, price:1000},
+    {name:'Массаж шеи', min:35, price:1200},
+    {name:'SPA-массаж головы', min:35, price:999},
+    {group:'МАССАЖ ЛИЦА'},
+    {name:'Скульптурный', min:55, price:2500},
+    {name:'Буккальный', min:40, price:1800},
+  ],
+  'Абонемент': [
+    {name:'SPA-абонемент', min:null, price:25000, note:'10 дней · Стоунтерапия, баночный и медовый массаж, восстановление'},
+  ],
+};
+const ALL = Object.values(SERVICES).flat().filter(s => s.name);
+const SLOTS = {'Утро':['10:00','10:30','11:00','11:30'], 'День':['12:00','12:30','13:00','13:30'], 'Вечер':['17:00','17:30','18:00','18:30']};
+const MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const MONTHS_G = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const DAYS = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+const rub = n => n.toLocaleString('ru-RU').replace(/\u00a0/g, ' ') + ' ₽';
+
+const bk = document.getElementById('bk');
+const today = new Date(); today.setHours(0,0,0,0);
+const st = {step:1, view:new Date(today.getFullYear(), today.getMonth(), 1), date:null, time:null, tab:'SPA-программы', picked:new Set()};
+
+function openBk(service){
+  if (service) { st.picked = new Set([service]); st.tab = Object.keys(SERVICES).find(k => SERVICES[k].some(s => s.name === service)) || st.tab; }
+  bk.hidden = false; document.body.classList.add('bk-open');
+  go(1);
+}
+function closeBk(){ bk.hidden = true; document.body.classList.remove('bk-open'); }
+document.querySelectorAll('[data-book]').forEach(el => el.addEventListener('click', e => { e.preventDefault(); openBk(el.dataset.book || null); }));
+bk.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', closeBk));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !bk.hidden) closeBk(); });
+
+function go(n){
+  st.step = n;
+  bk.querySelectorAll('.bk__step').forEach(s => s.hidden = Number(s.dataset.step) !== n);
+  bk.querySelectorAll('.bk__steps i').forEach((b,i) => b.classList.toggle('on', i < Math.min(n,3)));
+  document.getElementById('bkBack').style.visibility = (n === 1 || n === 4) ? 'hidden' : 'visible';
+  if (n === 1) renderCal();
+  if (n === 2) renderSvc();
+  if (n === 3) renderVisit();
+  bk.querySelector('.bk__box').scrollTop = 0;
+}
+document.getElementById('bkBack').addEventListener('click', () => go(Math.max(1, st.step - 1)));
+
+// шаг 1 — календарь и время
+function renderCal(){
+  const y = st.view.getFullYear(), m = st.view.getMonth();
+  document.getElementById('calMonth').textContent = `${MONTHS[m]} ${y}`;
+  document.getElementById('calPrev').disabled = y === today.getFullYear() && m === today.getMonth();
+  const first = (new Date(y, m, 1).getDay() + 6) % 7;
+  const start = new Date(y, m, 1 - first);
+  let html = '';
+  for (let i = 0; i < 42; i++){
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    if (i >= 35 && d.getMonth() !== m) break;
+    const other = d.getMonth() !== m, past = d < today;
+    const cls = ['cal__d', other && 'is-other', past && 'is-past', +d === +today && 'is-today', st.date && +d === +st.date && 'is-sel'].filter(Boolean).join(' ');
+    html += `<button type="button" class="${cls}" data-d="${+d}" ${past || other ? 'disabled' : ''}>${d.getDate()}</button>`;
+  }
+  const grid = document.getElementById('calGrid');
+  grid.innerHTML = html;
+  grid.querySelectorAll('.cal__d:not([disabled])').forEach(b => b.addEventListener('click', () => { st.date = new Date(Number(b.dataset.d)); st.time = null; renderCal(); }));
+  renderSlots();
+}
+document.getElementById('calPrev').addEventListener('click', () => { st.view.setMonth(st.view.getMonth() - 1); renderCal(); });
+document.getElementById('calNext').addEventListener('click', () => { st.view.setMonth(st.view.getMonth() + 1); renderCal(); });
+function renderSlots(){
+  const box = document.getElementById('slots');
+  if (!st.date) { box.innerHTML = '<p class="slots__hint">Выберите дату, чтобы увидеть время</p>'; }
+  else {
+    const now = new Date();
+    box.innerHTML = Object.entries(SLOTS).map(([part, times]) => `
+      <div class="slots__group"><p class="slots__label">${part.toUpperCase()}</p><div class="slots__row">${
+        times.map(t => { const [h,mi] = t.split(':'); const dt = new Date(st.date); dt.setHours(h, mi);
+          return `<button type="button" class="slot${st.time === t ? ' is-sel' : ''}" data-t="${t}" ${dt < now ? 'disabled' : ''}>${t}</button>`; }).join('')
+      }</div></div>`).join('');
+    box.querySelectorAll('.slot:not([disabled])').forEach(b => b.addEventListener('click', () => { st.time = b.dataset.t; renderSlots(); }));
+  }
+  document.getElementById('toStep2').disabled = !(st.date && st.time);
+}
+document.getElementById('toStep2').addEventListener('click', () => go(2));
+
+// шаг 2 — услуги
+function renderSvc(){
+  document.getElementById('tabs').innerHTML = Object.keys(SERVICES).map(k => `<button type="button" class="tab${k === st.tab ? ' is-on' : ''}" data-tab="${k}">${k}</button>`).join('');
+  document.querySelectorAll('#tabs .tab').forEach(b => b.addEventListener('click', () => { st.tab = b.dataset.tab; renderSvc(); }));
+  const list = document.getElementById('svcList');
+  list.innerHTML = SERVICES[st.tab].map(s => s.group ? `<p class="svc__group">${s.group}</p>` : `
+    <button type="button" class="svc__item${s.note ? '' : ' svc__item--row'}${st.picked.has(s.name) ? ' is-on' : ''}" data-name="${s.name}">
+      <span class="svc__check"></span>
+      ${s.note ? `<span class="svc__info"><b>${s.name}</b><small>${s.note}</small><em>${s.price ? rub(s.price) : 'по прайсу'}</em></span>`
+               : `<span class="svc__name">${s.name}</span><small>${s.min} мин</small><em>${rub(s.price)}</em>`}
+    </button>`).join('');
+  list.querySelectorAll('.svc__item').forEach(b => b.addEventListener('click', () => {
+    const n = b.dataset.name; st.picked.has(n) ? st.picked.delete(n) : st.picked.add(n); renderSvc();
+  }));
+  const sum = summary();
+  document.getElementById('sumInfo').textContent = sum.count ? `${sum.count} ${plural(sum.count,'услуга','услуги','услуг')}${sum.min ? ' · ' + sum.min + ' мин' : ''}` : 'Ничего не выбрано';
+  document.getElementById('sumPrice').textContent = sum.count ? sum.priceText : '';
+  document.getElementById('toStep3').disabled = !sum.count;
+}
+function plural(n,a,b,c){ const m10=n%10, m100=n%100; return m10===1&&m100!==11?a:(m10>=2&&m10<=4&&(m100<10||m100>=20)?b:c); }
+function summary(){
+  const items = ALL.filter(s => st.picked.has(s.name));
+  const total = items.reduce((a,s) => a + (s.price || 0), 0);
+  const unknown = items.some(s => !s.price);
+  const min = items.every(s => s.min) ? items.reduce((a,s) => a + s.min, 0) : 0;
+  return {items, count:items.length, min, priceText: (total ? rub(total) : '') + (unknown ? (total ? ' + ' : '') + 'по прайсу' : '')};
+}
+document.getElementById('toStep3').addEventListener('click', () => go(3));
+
+// шаг 3 — данные
+function timeRange(){
+  const sum = summary();
+  if (!sum.min) return st.time;
+  const [h,m] = st.time.split(':').map(Number); const end = new Date(2000,0,1,h,m + sum.min);
+  return `${st.time} — ${String(end.getHours()).padStart(2,'0')}:${String(end.getMinutes()).padStart(2,'0')}`;
+}
+function dateText(){ return `${DAYS[st.date.getDay()]}, ${st.date.getDate()} ${MONTHS_G[st.date.getMonth()]}`; }
+function renderVisit(){
+  const sum = summary();
+  document.getElementById('vDate').textContent = dateText();
+  document.getElementById('vTime').textContent = timeRange();
+  document.getElementById('vList').innerHTML = sum.items.map(s => `<li><span>${s.name}</span><em>${s.price ? rub(s.price) : 'по прайсу'}</em></li>`).join('');
+  document.getElementById('totalPrice').textContent = sum.priceText;
+}
+document.getElementById('vEdit').addEventListener('click', () => go(1));
+document.getElementById('bkForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target, sum = summary();
+  const msg = [
+    'Здравствуйте! Хочу записаться онлайн.',
+    `Дата: ${dateText()}, ${timeRange()}`,
+    `Услуги: ${sum.items.map(s => s.name).join(', ')}`,
+    `Итого: ${sum.priceText}`,
+    `Имя: ${f.name.value}`,
+    `Телефон: ${f.phone.value}`,
+    f.comment.value ? `Комментарий: ${f.comment.value}` : '',
+    `Напоминание: ${f.remind.value}`,
+  ].filter(Boolean).join('\n');
+  window.open(WA + encodeURIComponent(msg), '_blank');
+  go(4);
 });
