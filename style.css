@@ -37,7 +37,7 @@ button{font:inherit;border:0;background:none;cursor:pointer;color:inherit}
 .icon-btn--fill:hover{background:#e6e4e9}
 .hero__content{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:56px;padding-top:40px}
 .hero__pills{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
-.hero__sub{text-align:center;font-size:14px;letter-spacing:.02em;padding:0 0 40px}
+.hero__sub{text-align:center;font-size:14px;font-weight:400;letter-spacing:.02em;padding:0 0 40px}
 .hero__price{position:absolute;z-index:2;left:50%;bottom:40px;transform:translateX(-50%);padding:9px;border-radius:100px;background:rgba(184,142,134,.28);border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;font-size:13px;letter-spacing:.02em}
 .hero__price{padding:20px 39px;transition:background .2s}
 .hero__price:hover{background:rgba(184,142,134,.45)}
