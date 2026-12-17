@@ -19,6 +19,8 @@ var TG_TOKEN = '';
 var SHEET_ID = '';
 // Секрет для мгновенного режима через Cloudflare Worker (см. README). Тот же, что SECRET в Worker. Только здесь, не в репозитории.
 var TG_HOOK_SECRET = '';
+// Секрет WhatsApp-бота на сервере Oracle (тот же, что WA_SECRET в config.env бота). Только в редакторе, не в репозитории.
+var WA_SECRET = '';
 // Защита от спама: заявок с одного телефона за 10 минут, всех заявок с сайта за час, дней вперёд для записи.
 var MAX_PER_PHONE = 3;
 var MAX_PER_HOUR = 40;
@@ -26,8 +28,8 @@ var MAX_DAYS_AHEAD = 120;
 // =====================
 
 var SHEET_NAME = 'Заявки';
-var HEADERS = ['Создана', 'Дата визита', 'Время', 'Длительность, мин', 'Услуги', 'Сумма', 'Имя', 'Телефон', 'Комментарий', 'Напоминание', 'Статус', 'Источник'];
-var COL = {created: 0, date: 1, time: 2, min: 3, services: 4, total: 5, name: 6, phone: 7, comment: 8, remind: 9, status: 10, source: 11};
+var HEADERS = ['Создана', 'Дата визита', 'Время', 'Длительность, мин', 'Услуги', 'Сумма', 'Имя', 'Телефон', 'Комментарий', 'Напоминание', 'Статус', 'Источник', 'WhatsApp'];
+var COL = {created: 0, date: 1, time: 2, min: 3, services: 4, total: 5, name: 6, phone: 7, comment: 8, remind: 9, status: 10, source: 11, wa: 12};
 // Записи с таким статусом не занимают время (регистр не важен).
 var FREE_STATUSES = ['отменена', 'отмена', 'отменено'];
 
@@ -120,6 +122,7 @@ function doPost(e) {
   var d;
   try { d = JSON.parse(e.postData.contents); } catch (err) { return json_({ok: false, error: 'bad_json'}); }
   if (d.tg_secret !== undefined) return tgHook_(d);
+  if (d.wa_secret !== undefined) return waHook_(d);
   if (d.website) return json_({ok: true}); // скрытое поле-ловушка: его заполняют только спам-боты
   var name = String(d.name || '').slice(0, 100).trim(), phone = String(d.phone || '').slice(0, 40).trim();
   if (!name || !phone) return json_({ok: false, error: 'no_contacts'});
@@ -230,6 +233,8 @@ function setupBot() {
     {command: 'template', description: 'Добавить запись шаблоном'},
     {command: 'today', description: 'Записи на сегодня'},
     {command: 'tomorrow', description: 'Записи на завтра'},
+    {command: 'wa', description: 'Состояние WhatsApp-напоминаний'},
+    {command: 'walink', description: 'Подключить номер WhatsApp заново (QR)'},
     {command: 'help', description: 'Как пользоваться'}
   ]});
   pollTelegram();
@@ -300,6 +305,11 @@ function tgHandle_(m) {
     return tgReply_(m, (cmd === 'template' ? '' : '/new — запись кнопками (дата → услуга → время → имя → телефон).\n\nИли шаблоном. ') + 'Скопируйте шаблон, замените данные и отправьте сюда одним сообщением ' +
       '(обязательно: дата, время, имя; длительность в минутах, по умолчанию ' + DEFAULT_MIN + '):\n\n' + TG_TEMPLATE +
       '\n\n/today — записи на сегодня, /tomorrow — на завтра.');
+  }
+  if (cmd === 'wa') return tgReply_(m, waStatus_());
+  if (cmd === 'walink') {
+    PropertiesService.getScriptProperties().setProperty('WA_RELINK', '1');
+    return tgReply_(m, 'Ок, в течение 5 минут бот пришлёт сюда QR-код для подключения WhatsApp.');
   }
   if (cmd === 'today' || cmd === 'tomorrow') {
     var d = new Date(); if (cmd === 'tomorrow') d.setDate(d.getDate() + 1);
@@ -517,4 +527,75 @@ function wzText_(m) {
   }
   wzShow_(m.chat.id, m.from.id, st, true); // новым сообщением, чтобы кнопки были внизу чата
   return true;
+}
+
+// ===== WHATSAPP-НАПОМИНАНИЯ (бот на сервере Oracle) =====
+// Бот раз в несколько минут спрашивает записи (wa_list), после отправки отмечает строку (wa_mark),
+// а важные события (нужно заново подключить номер, ответ клиента) присылает в Telegram-группу (wa_notify).
+function waHook_(d) {
+  if (!WA_SECRET || d.wa_secret !== WA_SECRET) return json_({ok: false, error: 'forbidden'});
+  var props = PropertiesService.getScriptProperties();
+  props.setProperty('WA_SEEN', String(Date.now()));
+  if (d.state) props.setProperty('WA_STATE', String(d.state).slice(0, 200));
+  var sh = sheet_();
+  if (d.action === 'list') {
+    if (sh.getRange(1, COL.wa + 1).getValue() !== HEADERS[COL.wa]) {
+      sh.getRange(1, COL.wa + 1).setValue(HEADERS[COL.wa]).setFontWeight('bold').setBackground('#f3e6d6');
+    }
+    var today = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
+    var until = Utilities.formatDate(new Date(Date.now() + 3 * 864e5), tz_(), 'yyyy-MM-dd');
+    var last = sh.getLastRow(), out = [];
+    if (last >= 2) {
+      sh.getRange(2, 1, last - 1, HEADERS.length).getValues().forEach(function (r, i) {
+        var date = normDate_(r[COL.date]), start = normTime_(r[COL.time]);
+        if (!date || start === null || date < today || date > until || !String(r[COL.phone]).trim()) return;
+        out.push({row: i + 2, date: date, time: hhmm_(start), min: parseInt(r[COL.min], 10) || DEFAULT_MIN,
+          services: String(r[COL.services] || ''), name: String(r[COL.name] || ''), phone: String(r[COL.phone] || ''),
+          remind: String(r[COL.remind] || ''), status: String(r[COL.status] || ''),
+          created: r[COL.created] instanceof Date ? Utilities.formatDate(r[COL.created], tz_(), 'dd.MM.yyyy HH:mm') : String(r[COL.created] || ''),
+          wa: String(r[COL.wa] || '')});
+      });
+    }
+    var relink = props.getProperty('WA_RELINK') === '1';
+    if (relink) props.deleteProperty('WA_RELINK');
+    return json_({ok: true, items: out, relink: relink});
+  }
+  if (d.action === 'mark') {
+    var row = parseInt(d.row, 10);
+    if (row >= 2 && row <= sh.getLastRow()) {
+      var cell = sh.getRange(row, COL.wa + 1), old = String(cell.getValue() || '');
+      var phoneNow = String(sh.getRange(row, COL.phone + 1).getValue()).replace(/\D/g, '');
+      if (!d.phone || phoneNow.slice(-10) === String(d.phone).replace(/\D/g, '').slice(-10)) {
+        cell.setValue(safe_((old ? old + '; ' : '') + String(d.text || '').slice(0, 100)));
+      }
+    }
+    return json_({ok: true});
+  }
+  if (d.action === 'qr' || d.action === 'qr_done') {
+    var old = props.getProperty('WA_QR_MSG');
+    if (old) { try { tgApi_('deleteMessage', {chat_id: tgChat_(), message_id: Number(old)}); } catch (err) {} props.deleteProperty('WA_QR_MSG'); }
+    if (d.action === 'qr' && d.png && TG_TOKEN && tgChat_()) {
+      var blob = Utilities.newBlob(Utilities.base64Decode(String(d.png)), 'image/png', 'whatsapp-qr.png');
+      var r = UrlFetchApp.fetch('https://api.telegram.org/bot' + TG_TOKEN + '/sendPhoto', {method: 'post', muteHttpExceptions: true,
+        payload: {chat_id: String(tgChat_()), caption: String(d.caption || '').slice(0, 900), photo: blob}});
+      var j = JSON.parse(r.getContentText());
+      if (j.ok) props.setProperty('WA_QR_MSG', String(j.result.message_id));
+    }
+    return json_({ok: true});
+  }
+  if (d.action === 'notify') {
+    try { tgSend_('📱 WhatsApp: ' + String(d.text || '').slice(0, 3000)); } catch (err) {}
+    return json_({ok: true});
+  }
+  return json_({ok: true});
+}
+
+// /wa в группе: на связи ли бот на сервере
+function waStatus_() {
+  var props = PropertiesService.getScriptProperties();
+  var seen = Number(props.getProperty('WA_SEEN') || 0);
+  if (!seen) return 'WhatsApp-бот ещё ни разу не выходил на связь.';
+  var ago = Math.round((Date.now() - seen) / 60000);
+  return (ago <= 15 ? '✅' : '⚠️') + ' WhatsApp-бот: последняя связь ' + ago + ' мин назад. Состояние: ' + (props.getProperty('WA_STATE') || '—') +
+    (ago > 15 ? '\nСервер, похоже, не работает — проверьте VM в Oracle.' : '');
 }

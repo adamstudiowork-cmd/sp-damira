@@ -74,3 +74,9 @@ WhatsApp продолжает работать как раньше.
 3. Worker → Settings → Variables: `SCRIPT_URL` = адрес /exec, `SECRET` (Secret) = тот же секрет.
 4. Подключить Telegram: POST на /exec `{"tg_secret":"<секрет>","set_webhook":"https://<worker>.workers.dev"}`.
 5. Удалите триггер `pollTelegram` (Триггеры) — при подключённом webhook он не нужен.
+
+## WhatsApp-напоминания клиентам
+
+Бот на бесплатном сервере Oracle пишет клиентам за сутки и за 2 часа до визита и отмечает это в колонке «WhatsApp».
+Связь с таблицей — через это же веб-приложение (секрет `WA_SECRET`, только в редакторе). Установка и подключение номера:
+`whatsapp-bot/README.md`. Команда `/wa` в Telegram-группе показывает, на связи ли бот.
