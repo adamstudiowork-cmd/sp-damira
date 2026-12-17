@@ -155,7 +155,7 @@ button{font:inherit;border:0;background:none;cursor:pointer;color:inherit}
 .booking__text a{border-bottom:1px solid currentColor}
 .btn--outline{width:100%;max-width:528px;margin-top:32px;background:transparent;color:var(--brown);border:1px solid var(--brown)}
 .btn--outline:hover{background:var(--brown);color:#fff;filter:none}
-.form{margin-top:12px;display:flex;flex-direction:column;gap:12px;max-width:528px}
+.form{margin-top:32px;display:flex;flex-direction:column;gap:12px;max-width:528px}
 .input{width:100%;height:64px;border-radius:100px;background:var(--input);border:1px solid transparent;padding:0 28px;font:inherit;font-size:16px;color:var(--text);outline:none;appearance:none;-webkit-appearance:none;transition:border-color .2s}
 .input::placeholder{color:#8d898f}
 .input:focus{border-color:#d8c4bf;background:#fff}
@@ -447,6 +447,4 @@ html.anim .atmo__inner>img{transform:translate3d(0,var(--py,0px),0) scale(1.18);
   .hero__pills{flex-wrap:nowrap;gap:0;justify-content:flex-start}
   .hero__pills .pill{font-size:11px;padding:20px 30px}
   .d-only{display:none}
-  /* кнопка онлайн-записи в блоке «Запись» на телефоне не нужна */
-  .booking .btn--outline{display:none}
 }
