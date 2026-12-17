@@ -31,44 +31,293 @@
 <link rel="preload" as="image" href="img/hero.jpg" fetchpriority="high">
 <script type="application/ld+json">
 {
-  "@context": "https://schema.org",
-  "@type": "DaySpa",
-  "@id": "https://spdamira.com/#salon",
-  "name": "SP Damira",
-  "alternateName": "Массаж и SPA Дамира",
-  "description": "SPA-салон у метро Дубровка в ТЦ Аструм: SPA-программы, массаж тела и лица, SPA-абонемент. Работает больше 4 лет, в команде 7 мастеров.",
-  "url": "https://spdamira.com/",
-  "telephone": "+7 980 099-63-91",
-  "image": ["https://spdamira.com/img/og-image.jpg", "https://spdamira.com/img/lounge.jpg"],
-  "logo": "https://spdamira.com/icon-512.png",
-  "priceRange": "999–25000 ₽",
-  "currenciesAccepted": "RUB",
-  "address": {
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "DaySpa",
+   "@id": "https://spdamira.com/#salon",
+   "name": "SP Damira",
+   "alternateName": "Массаж и SPA Дамира",
+   "description": "SPA-салон у метро Дубровка в ТЦ Аструм: SPA-программы, массаж тела и лица, SPA-абонемент. Работает больше 4 лет, в команде 7 мастеров.",
+   "url": "https://spdamira.com/",
+   "telephone": "+7 980 099-63-91",
+   "image": [
+    "https://spdamira.com/img/og-image.jpg",
+    "https://spdamira.com/img/lounge.jpg"
+   ],
+   "logo": "https://spdamira.com/icon-512.png",
+   "priceRange": "999–25000 ₽",
+   "currenciesAccepted": "RUB",
+   "address": {
     "@type": "PostalAddress",
     "streetAddress": "ТЦ Аструм (м. Дубровка)",
     "addressLocality": "Москва",
     "addressCountry": "RU"
-  },
-  "areaServed": "Москва",
-  "sameAs": ["https://instagram.com/damira.zhanyshbekovna"],
-  "hasOfferCatalog": {
+   },
+   "areaServed": "Москва",
+   "sameAs": [
+    "https://instagram.com/damira.zhanyshbekovna"
+   ],
+   "hasOfferCatalog": {
     "@type": "OfferCatalog",
     "name": "SPA-программы и массаж",
     "itemListElement": [
-      {"@type": "Offer", "price": "5000", "priceCurrency": "RUB", "itemOffered": {"@type": "Service", "name": "SPA-программа «Полное расслабление», 125 минут", "description": "Классический массаж 55 мин, массаж лица 30 мин, SPA-массаж кожи головы 20 мин, фитобочка 20 мин."}},
-      {"@type": "Offer", "price": "3500", "priceCurrency": "RUB", "itemOffered": {"@type": "Service", "name": "SPA-программа «SPA-отдых», 2 часа", "description": "Массаж тела 55 мин, массаж лица 30 мин, SPA головы 30 мин."}},
-      {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "SPA-программа «Полное обновление», 2 часа", "description": "Классический массаж тела 55 мин, массаж лица и уходовая маска, мытьё волос, питательная маска и сушка."}},
-      {"@type": "Offer", "price": "25000", "priceCurrency": "RUB", "itemOffered": {"@type": "Service", "name": "SPA-абонемент на 10 дней", "description": "Стоунтерапия, баночный массаж, медовый массаж, процедуры для восстановления сил и тонуса."}},
-      {"@type": "Offer", "price": "2500", "priceCurrency": "RUB", "itemOffered": {"@type": "Service", "name": "Лимфодренажный массаж, 55 минут"}},
-      {"@type": "Offer", "price": "3000", "priceCurrency": "RUB", "itemOffered": {"@type": "Service", "name": "Антицеллюлитный массаж, 50 минут"}},
-      {"@type": "Offer", "price": "2000", "priceCurrency": "RUB", "itemOffered": {"@type": "Service", "name": "Массаж для беременных, 55 минут"}},
-      {"@type": "Offer", "price": "1000", "priceCurrency": "RUB", "itemOffered": {"@type": "Service", "name": "Массаж спины, 35 минут"}},
-      {"@type": "Offer", "price": "1200", "priceCurrency": "RUB", "itemOffered": {"@type": "Service", "name": "Массаж шеи, 35 минут"}},
-      {"@type": "Offer", "price": "999", "priceCurrency": "RUB", "itemOffered": {"@type": "Service", "name": "SPA-массаж головы, 35 минут"}},
-      {"@type": "Offer", "price": "2500", "priceCurrency": "RUB", "itemOffered": {"@type": "Service", "name": "Скульптурный массаж лица, 55 минут"}},
-      {"@type": "Offer", "price": "1800", "priceCurrency": "RUB", "itemOffered": {"@type": "Service", "name": "Буккальный массаж лица, 40 минут"}}
+     {
+      "@type": "Offer",
+      "price": "5000",
+      "priceCurrency": "RUB",
+      "itemOffered": {
+       "@type": "Service",
+       "name": "SPA-программа «Полное расслабление», 125 минут",
+       "description": "Классический массаж 55 мин, массаж лица 30 мин, SPA-массаж кожи головы 20 мин, фитобочка 20 мин.",
+       "provider": {
+        "@id": "https://spdamira.com/#salon"
+       },
+       "areaServed": "Москва"
+      },
+      "url": "https://spdamira.com/#booking"
+     },
+     {
+      "@type": "Offer",
+      "price": "3500",
+      "priceCurrency": "RUB",
+      "itemOffered": {
+       "@type": "Service",
+       "name": "SPA-программа «SPA-отдых», 2 часа",
+       "description": "Массаж тела 55 мин, массаж лица 30 мин, SPA головы 30 мин.",
+       "provider": {
+        "@id": "https://spdamira.com/#salon"
+       },
+       "areaServed": "Москва"
+      },
+      "url": "https://spdamira.com/#booking"
+     },
+     {
+      "@type": "Offer",
+      "itemOffered": {
+       "@type": "Service",
+       "name": "SPA-программа «Полное обновление», 2 часа",
+       "description": "Классический массаж тела 55 мин, массаж лица и уходовая маска, мытьё волос, питательная маска и сушка.",
+       "provider": {
+        "@id": "https://spdamira.com/#salon"
+       },
+       "areaServed": "Москва"
+      },
+      "url": "https://spdamira.com/#booking"
+     },
+     {
+      "@type": "Offer",
+      "price": "25000",
+      "priceCurrency": "RUB",
+      "itemOffered": {
+       "@type": "Service",
+       "name": "SPA-абонемент на 10 дней",
+       "description": "Стоунтерапия, баночный массаж, медовый массаж, процедуры для восстановления сил и тонуса.",
+       "provider": {
+        "@id": "https://spdamira.com/#salon"
+       },
+       "areaServed": "Москва"
+      },
+      "url": "https://spdamira.com/#booking"
+     },
+     {
+      "@type": "Offer",
+      "price": "2500",
+      "priceCurrency": "RUB",
+      "itemOffered": {
+       "@type": "Service",
+       "name": "Лимфодренажный массаж, 55 минут",
+       "provider": {
+        "@id": "https://spdamira.com/#salon"
+       },
+       "areaServed": "Москва",
+       "description": "Мягкие ритмичные движения по ходу лимфы. Помогает уменьшить отёки и ощущение тяжести, дарит лёгкость в теле."
+      },
+      "url": "https://spdamira.com/#booking"
+     },
+     {
+      "@type": "Offer",
+      "price": "3000",
+      "priceCurrency": "RUB",
+      "itemOffered": {
+       "@type": "Service",
+       "name": "Антицеллюлитный массаж, 50 минут",
+       "provider": {
+        "@id": "https://spdamira.com/#salon"
+       },
+       "areaServed": "Москва",
+       "description": "Интенсивная проработка бёдер, ягодиц и живота. Разогревает ткани и помогает сделать кожу более гладкой и упругой."
+      },
+      "url": "https://spdamira.com/#booking"
+     },
+     {
+      "@type": "Offer",
+      "price": "2000",
+      "priceCurrency": "RUB",
+      "itemOffered": {
+       "@type": "Service",
+       "name": "Массаж для беременных, 55 минут",
+       "provider": {
+        "@id": "https://spdamira.com/#salon"
+       },
+       "areaServed": "Москва",
+       "description": "Бережный массаж в удобном положении, без сильного давления. Снимает напряжение со спины и ног, помогает расслабиться."
+      },
+      "url": "https://spdamira.com/#booking"
+     },
+     {
+      "@type": "Offer",
+      "price": "1000",
+      "priceCurrency": "RUB",
+      "itemOffered": {
+       "@type": "Service",
+       "name": "Массаж спины, 35 минут",
+       "provider": {
+        "@id": "https://spdamira.com/#salon"
+       },
+       "areaServed": "Москва",
+       "description": "Проработка мышц спины и плечевого пояса. Снимает напряжение после сидячей работы и возвращает лёгкость движениям."
+      },
+      "url": "https://spdamira.com/#booking"
+     },
+     {
+      "@type": "Offer",
+      "price": "1200",
+      "priceCurrency": "RUB",
+      "itemOffered": {
+       "@type": "Service",
+       "name": "Массаж шеи, 35 минут",
+       "provider": {
+        "@id": "https://spdamira.com/#salon"
+       },
+       "areaServed": "Москва",
+       "description": "Работа с шеей и воротниковой зоной. Помогает снять скованность и чувство усталости в плечах."
+      },
+      "url": "https://spdamira.com/#booking"
+     },
+     {
+      "@type": "Offer",
+      "price": "999",
+      "priceCurrency": "RUB",
+      "itemOffered": {
+       "@type": "Service",
+       "name": "SPA-массаж головы, 35 минут",
+       "provider": {
+        "@id": "https://spdamira.com/#salon"
+       },
+       "areaServed": "Москва",
+       "description": "Расслабляющий массаж кожи головы. Снимает напряжение, успокаивает и помогает отвлечься от мыслей."
+      },
+      "url": "https://spdamira.com/#booking"
+     },
+     {
+      "@type": "Offer",
+      "price": "2500",
+      "priceCurrency": "RUB",
+      "itemOffered": {
+       "@type": "Service",
+       "name": "Скульптурный массаж лица, 55 минут",
+       "provider": {
+        "@id": "https://spdamira.com/#salon"
+       },
+       "areaServed": "Москва",
+       "description": "Глубокий массаж лица, который прорабатывает мышцы и подтягивает контуры. Лицо выглядит свежим и отдохнувшим."
+      },
+      "url": "https://spdamira.com/#booking"
+     },
+     {
+      "@type": "Offer",
+      "price": "1800",
+      "priceCurrency": "RUB",
+      "itemOffered": {
+       "@type": "Service",
+       "name": "Буккальный массаж лица, 40 минут",
+       "provider": {
+        "@id": "https://spdamira.com/#salon"
+       },
+       "areaServed": "Москва",
+       "description": "Массаж лица снаружи и с внутренней стороны щёк. Расслабляет жевательные мышцы и делает овал лица более чётким."
+      },
+      "url": "https://spdamira.com/#booking"
+     }
     ]
+   },
+   "numberOfEmployees": {
+    "@type": "QuantitativeValue",
+    "value": 7
+   },
+   "amenityFeature": [
+    {
+     "@type": "LocationFeatureSpecification",
+     "name": "Камин-лаунж",
+     "value": true
+    },
+    {
+     "@type": "LocationFeatureSpecification",
+     "name": "Кедровая фитобочка",
+     "value": true
+    },
+    {
+     "@type": "LocationFeatureSpecification",
+     "name": "Халат и тапочки",
+     "value": true
+    },
+    {
+     "@type": "LocationFeatureSpecification",
+     "name": "Чай или вода после массажа",
+     "value": true
+    }
+   ],
+   "knowsAbout": [
+    "SPA-программы",
+    "Классический массаж",
+    "Лимфодренажный массаж",
+    "Антицеллюлитный массаж",
+    "Массаж для беременных",
+    "Скульптурный массаж лица",
+    "Буккальный массаж",
+    "Стоунтерапия",
+    "Баночный массаж",
+    "Медовый массаж"
+   ],
+   "potentialAction": {
+    "@type": "ReserveAction",
+    "target": {
+     "@type": "EntryPoint",
+     "urlTemplate": "https://spdamira.com/#booking",
+     "inLanguage": "ru"
+    },
+    "result": {
+     "@type": "Reservation",
+     "name": "Запись на массаж или SPA-программу"
+    }
+   }
+  },
+  {
+   "@type": "WebSite",
+   "@id": "https://spdamira.com/#website",
+   "url": "https://spdamira.com/",
+   "name": "SP Damira",
+   "inLanguage": "ru-RU",
+   "publisher": {
+    "@id": "https://spdamira.com/#salon"
+   }
+  },
+  {
+   "@type": "WebPage",
+   "@id": "https://spdamira.com/#webpage",
+   "url": "https://spdamira.com/",
+   "name": "Массаж и SPA у метро Дубровка — SP Damira",
+   "isPartOf": {
+    "@id": "https://spdamira.com/#website"
+   },
+   "about": {
+    "@id": "https://spdamira.com/#salon"
+   },
+   "inLanguage": "ru-RU",
+   "dateModified": "2026-12-17"
   }
+ ]
 }
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
