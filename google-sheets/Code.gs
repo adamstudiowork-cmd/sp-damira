@@ -17,6 +17,8 @@ var NOTIFY_EMAIL = '';
 var TG_TOKEN = '';
 // ID таблицы — нужно, только если скрипт создан отдельно, а не через «Расширения → Apps Script» в таблице.
 var SHEET_ID = '';
+// Секрет для мгновенного режима через Cloudflare Worker (см. README). Тот же, что SECRET в Worker. Только здесь, не в репозитории.
+var TG_HOOK_SECRET = '';
 // Защита от спама: заявок с одного телефона за 10 минут, всех заявок с сайта за час, дней вперёд для записи.
 var MAX_PER_PHONE = 3;
 var MAX_PER_HOUR = 40;
@@ -117,6 +119,7 @@ function doGet(e) {
 function doPost(e) {
   var d;
   try { d = JSON.parse(e.postData.contents); } catch (err) { return json_({ok: false, error: 'bad_json'}); }
+  if (d.tg_secret !== undefined) return tgHook_(d);
   if (d.website) return json_({ok: true}); // скрытое поле-ловушка: его заполняют только спам-боты
   var name = String(d.name || '').slice(0, 100).trim(), phone = String(d.phone || '').slice(0, 40).trim();
   if (!name || !phone) return json_({ok: false, error: 'no_contacts'});
@@ -245,17 +248,41 @@ function pollTelegram() {
     (res.result || []).forEach(function (u) {
       offset = u.update_id + 1;
       props.setProperty('TG_OFFSET', String(offset));
-      if (u.callback_query) {
-        var q = u.callback_query;
-        if (!q.message || String(q.message.chat.id) !== String(tgChat_())) return;
-        try { wzCallback_(q); } catch (err) { tgApi_('answerCallbackQuery', {callback_query_id: q.id, text: 'Ошибка: ' + err.message, show_alert: true}); }
-        return;
-      }
-      var m = u.message;
-      if (!m || !m.text || String(m.chat.id) !== String(tgChat_())) return;
-      try { if (!wzText_(m)) tgHandle_(m); } catch (err) { tgReply_(m, '⚠️ Ошибка: ' + err.message); }
+      tgProcess_(u);
     });
   } finally { lock.releaseLock(); }
+}
+
+// Одно событие Telegram (сообщение или нажатие кнопки)
+function tgProcess_(u) {
+  if (u.callback_query) {
+    var q = u.callback_query;
+    if (!q.message || String(q.message.chat.id) !== String(tgChat_())) return;
+    try { wzCallback_(q); } catch (err) { tgApi_('answerCallbackQuery', {callback_query_id: q.id, text: 'Ошибка: ' + err.message, show_alert: true}); }
+    return;
+  }
+  var m = u.message;
+  if (!m || !m.text || String(m.chat.id) !== String(tgChat_())) return;
+  try { if (!wzText_(m)) tgHandle_(m); } catch (err) { tgReply_(m, '⚠️ Ошибка: ' + err.message); }
+}
+
+// Мгновенный режим: Telegram → Cloudflare Worker → сюда. Worker подписывает запрос секретом.
+function tgHook_(d) {
+  if (!TG_HOOK_SECRET || d.tg_secret !== TG_HOOK_SECRET) return json_({ok: false, error: 'forbidden'});
+  if (d.set_webhook) {
+    return json_(tgApi_('setWebhook', {url: d.set_webhook, secret_token: TG_HOOK_SECRET,
+      allowed_updates: ['message', 'callback_query', 'my_chat_member']}));
+  }
+  if (d.webhook_info) return json_(tgApi_('getWebhookInfo', {}));
+  var u = d.tg_update;
+  if (!u || !u.update_id || !TG_TOKEN || !tgChat_()) return json_({ok: true});
+  var cache = CacheService.getScriptCache();
+  if (cache.get('upd_' + u.update_id)) return json_({ok: true}); // повтор — уже обработали
+  cache.put('upd_' + u.update_id, '1', 21600);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { tgProcess_(u); } finally { lock.releaseLock(); }
+  return json_({ok: true});
 }
 
 function tgReply_(m, text) {
