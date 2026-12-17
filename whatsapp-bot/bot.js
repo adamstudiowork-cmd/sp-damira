@@ -48,7 +48,8 @@ const cfg = {
 
 const args = process.argv.slice(2);
 const LINK = args.includes('--link');
-const pairPhone = args.includes('--phone') ? normPhone(args[args.indexOf('--phone') + 1]) : '';
+const cliPhone = args.includes('--phone') ? normPhone(args[args.indexOf('--phone') + 1]) : '';
+let pairPhone = cliPhone; // номер для привязки по коду вместо QR (/walink 7980… в группе)
 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -82,8 +83,9 @@ const reminded = new Map(); // номер → {name, until} — чьи отве�
 let sock = null, connected = false, linking = false, linkDeadline = 0, stopped = false;
 const isLinked = () => { try { return !!JSON.parse(fs.readFileSync(path.join(AUTH_DIR, 'creds.json'), 'utf8')).me; } catch { return false; } };
 
-async function startLinking() {
+async function startLinking(phone = '') {
   if (linking) return;
+  pairPhone = normPhone(phone) || cliPhone;
   try { sock?.end(undefined); } catch {}
   fs.rmSync(AUTH_DIR, { recursive: true, force: true });
   linking = true; linkDeadline = Date.now() + 10 * 60e3; waState = 'ждёт QR';
@@ -127,9 +129,15 @@ async function connect() {
       if (pairPhone) {
         if (!pairingAsked) {
           pairingAsked = true;
-          const code = await s.requestPairingCode(pairPhone);
+          await api('qr_done').catch(() => {});
+          let code;
+          try { code = await s.requestPairingCode(pairPhone); } catch (e) {
+            log('Код не получен:', e.message);
+            return stopLinking(`⚠️ не удалось получить код для +${pairPhone} (${e.message}).`);
+          }
+          code = String(code).replace(/^(.{4})(.{4})$/, '$1-$2');
           console.log(`\nКод для подключения: ${code}\nWhatsApp → Связанные устройства → Привязка устройства → «Привязать по номеру телефона».\n`);
-          await notify(`код для привязки номера +${pairPhone}: ${code}\nWhatsApp на этом телефоне → Связанные устройства → Привязка устройства → «Привязать по номеру телефона».`);
+          await notify(`🔑 код для привязки номера +${pairPhone}: ${code}\n\nНа телефоне с этим номером: WhatsApp → Настройки → Связанные устройства → Привязка устройства → внизу «Привязать по номеру телефона» → введите код. Код действует несколько минут; если не успели — /walink ${pairPhone}`);
         }
         return;
       }
@@ -192,7 +200,7 @@ async function connect() {
 async function tick() {
   let items, res;
   try { res = await api('list'); items = res.items; } catch (e) { log('Таблица недоступна:', e.message); return; }
-  if (res.relink) { fs.rmSync(UNLINKED_FLAG, { force: true }); await startLinking(); return; }
+  if (res.relink) { fs.rmSync(UNLINKED_FLAG, { force: true }); linking = false; await startLinking(res.relinkPhone || ''); return; }
   pruneSent(sent, Date.now());
   if (!connected) return;
   const now = Date.now();
