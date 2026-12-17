@@ -548,7 +548,8 @@ function waHook_(d) {
     if (last >= 2) {
       sh.getRange(2, 1, last - 1, HEADERS.length).getValues().forEach(function (r, i) {
         var date = normDate_(r[COL.date]), start = normTime_(r[COL.time]);
-        if (!date || start === null || date < today || date > until || !String(r[COL.phone]).trim()) return;
+        if (!date || start === null || date < today || !String(r[COL.phone]).trim()) return;
+        if (date > until && !createdRecent_(r[COL.created])) return; // дальние записи — только свежие (для подтверждения)
         out.push({row: i + 2, date: date, time: hhmm_(start), min: parseInt(r[COL.min], 10) || DEFAULT_MIN,
           services: String(r[COL.services] || ''), name: String(r[COL.name] || ''), phone: String(r[COL.phone] || ''),
           remind: String(r[COL.remind] || ''), status: String(r[COL.status] || ''),
@@ -588,6 +589,17 @@ function waHook_(d) {
     return json_({ok: true});
   }
   return json_({ok: true});
+}
+
+// Запись создана меньше 3 часов назад? (колонка «Создано»: дата или строка «dd.MM.yyyy HH:mm» по Москве)
+function createdRecent_(v) {
+  var t = null;
+  if (v instanceof Date) t = v.getTime();
+  else {
+    var m = String(v || '').match(/(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})/);
+    if (m) t = Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4] - 3, +m[5]);
+  }
+  return t !== null && Date.now() - t < 3 * 3600e3;
 }
 
 // /wa в группе: на связи ли бот на сервере

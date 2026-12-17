@@ -1,6 +1,6 @@
 // SP Damira — WhatsApp-напоминания клиентам.
-// Раз в POLL_MIN минут берёт записи из Google Таблицы (через веб-приложение Apps Script),
-// за сутки и за 2 часа до визита пишет клиенту в WhatsApp, отмечает это в таблице
+// Каждые POLL_SEC секунд (по умолчанию 30) берёт записи из Google Таблицы (через веб-приложение Apps Script),
+// сразу подтверждает новую запись, за сутки и за 2 часа до визита пишет клиенту в WhatsApp, отмечает это в таблице
 // и сообщает в Telegram-группу о важном (номер отключился, клиент ответил).
 //
 //   node bot.js                         обычная работа (запускает systemd). Если номер не подключён —
@@ -15,7 +15,7 @@ import pino from 'pino';
 import qrcode from 'qrcode-terminal';
 import QR from 'qrcode';
 import makeWASocket, { useMultiFileAuthState, fetchLatestBaileysVersion, DisconnectReason, Browsers } from 'baileys';
-import { due, keyOf, KINDS, messageFor, normPhone, pruneSent } from './logic.js';
+import { due, confirmDue, CONFIRM, keyOf, KINDS, messageFor, normPhone, pruneSent } from './logic.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const AUTH_DIR = path.join(DIR, 'auth');
@@ -35,7 +35,7 @@ loadEnv();
 const cfg = {
   scriptUrl: process.env.SCRIPT_URL || '',
   secret: process.env.WA_SECRET || '',
-  pollMin: Math.max(1, Number(process.env.POLL_MIN || 5)),
+  pollSec: Math.max(15, Number(process.env.POLL_SEC || 30)),
   quietFrom: process.env.QUIET_FROM || '09:00',
   quietTo: process.env.QUIET_TO || '21:30',
   dryRun: process.env.DRY_RUN === '1',
@@ -195,7 +195,8 @@ async function tick() {
   if (res.relink) { fs.rmSync(UNLINKED_FLAG, { force: true }); await startLinking(); return; }
   pruneSent(sent, Date.now());
   if (!connected) return;
-  const list = due(items, sent, Date.now(), { quietFrom: cfg.quietFrom, quietTo: cfg.quietTo });
+  const now = Date.now();
+  const list = [...confirmDue(items, sent, now), ...due(items, sent, now, { quietFrom: cfg.quietFrom, quietTo: cfg.quietTo })];
   for (const { item, kind } of list) {
     const num = normPhone(item.phone), key = keyOf(item);
     const text = messageFor(kind, item, cfg.salon);
@@ -210,7 +211,7 @@ async function tick() {
         mark = null;
       } else {
         await sock.sendMessage(res.jid, { text });
-        mark = `${KINDS[kind].label} ✓ ${stamp}`;
+        mark = `${(KINDS[kind] || CONFIRM).label} ✓ ${stamp}`;
         reminded.set(num, { name: item.name, until: Date.now() + 2 * 24 * 3600e3 });
         log('Отправлено', kind, item.date, item.time, item.name);
       }
@@ -220,22 +221,23 @@ async function tick() {
     }
     if (mark === null) continue;
     sent[key] = { ...(sent[key] || {}), [kind]: Date.now() };
-    if (mark === 'нет WhatsApp') for (const k of Object.keys(KINDS)) sent[key][k] = Date.now();
+    if (mark === 'нет WhatsApp') for (const k of [...Object.keys(KINDS), 'confirm']) sent[key][k] = Date.now();
     saveSent(sent);
     await api('mark', { row: item.row, phone: num, text: mark }).catch((e) => log('mark failed:', e.message));
+    if (kind === 'confirm' && mark !== 'нет WhatsApp') await notify(`✅ подтверждение записи отправлено: ${item.name}, ${item.date.split('-').reverse().join('.')} ${item.time}`);
     await sleep(15000 + Math.random() * 30000); // пауза между сообщениями, чтобы не выглядеть как рассылка
   }
 }
 
 async function main() {
-  log('Бот запущен. Опрос таблицы каждые', cfg.pollMin, 'мин', cfg.dryRun ? '(DRY_RUN: клиентам не пишем)' : '');
+  log('Бот запущен. Опрос таблицы каждые', cfg.pollSec, 'с', cfg.dryRun ? '(DRY_RUN: клиентам не пишем)' : '');
   if (LINK || !isLinked()) await startLinking();
   else { waState = 'подключение'; await connect(); }
   if (LINK) return;
   let busy = false;
   const run = async () => { if (busy) return; busy = true; try { await tick(); } catch (e) { log('tick:', e.message); } finally { busy = false; } };
   setTimeout(run, 20000);
-  setInterval(run, cfg.pollMin * 60e3);
+  setInterval(run, cfg.pollSec * 1e3);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

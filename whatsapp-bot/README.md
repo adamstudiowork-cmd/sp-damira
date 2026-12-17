@@ -2,7 +2,8 @@
 
 Что делает бот:
 
-- раз в 5 минут смотрит записи в Google Таблице «SP Damira — заявки с сайта»;
+- каждые 30 секунд смотрит записи в Google Таблице «SP Damira — заявки с сайта»;
+- **сразу подтверждает новую запись** в WhatsApp (в любое время суток — клиент только что записался сам), в таблице отметка «подтверждение ✓», в Telegram-группе — «✅ подтверждение записи отправлено»;
 - пишет клиенту в WhatsApp **за сутки** и **за 2 часа** до визита (с 9:00 до 21:30 по Москве);
 - учитывает выбор клиента на сайте: «За сутки» — только за сутки, «За 3 часа» — только за 3 часа, «Не нужно» — не пишет.
   Записи из Telegram и вручную — оба напоминания;
@@ -86,7 +87,7 @@ sudo -u ubuntu -H env WA_SECRET=СЕКРЕТ START=1 bash -c 'curl -fsSL https:/
 |---|---|
 | Перезапустить | `sudo systemctl restart spdamira-wa` |
 | Остановить | `sudo systemctl stop spdamira-wa` |
-| Обновить код | `bash ~/sp-damira/whatsapp-bot/install.sh` → `sudo systemctl restart spdamira-wa` |
+| Обновить код | само: таймер `spdamira-update` раз в 10 минут берёт новую версию из GitHub (main) и перезапускает бота. Вручную: `~/sp-damira/whatsapp-bot/update.sh` |
 | Тексты, тихие часы, адрес | `nano ~/sp-damira/whatsapp-bot/config.env`, тексты — `logic.js` (`messageFor`) |
 | Переподключить номер | `/walink` в Telegram-группе |
 
