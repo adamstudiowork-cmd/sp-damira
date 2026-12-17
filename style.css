@@ -353,5 +353,67 @@ button{font:inherit;border:0;background:none;cursor:pointer;color:inherit}
   .slot{font-size:14px}
 }
 
+/* =========================================================
+   АНИМАЦИИ (в духе siyaiyou.com): появление при скролле,
+   раскрытие фото шторкой, «стопка» карточек, заливка кнопок.
+   Скрытые состояния действуют только при html.anim — его ставит
+   скрипт в <head>, если посетитель не выбрал «уменьшить движение».
+   ========================================================= */
+:root{--ease:cubic-bezier(.19,1,.22,1);--sand-h:#ebd4b1}
+
+/* --- кнопки: мягкая заливка снизу бежевым, как в референсе --- */
+.pill--primary,.pill--white,.program__cta,.btn:not(.btn--outline),.price__btn{
+  background-image:linear-gradient(var(--sand-h),var(--sand-h));background-repeat:no-repeat;
+  background-position:50% 100%;background-size:100% 0%;
+  transition:background-size .55s var(--ease),color .35s ease,filter .2s}
+.pill--primary:hover,.pill--white:hover,.program__cta:hover,.btn:not(.btn--outline):hover,.price__btn:hover{
+  background-size:100% 100%;color:var(--brown);filter:none}
+.pill--white:hover{background-color:#fff}
+.program__cta svg path{transition:stroke .35s ease}
+.program__cta:hover svg path{stroke:var(--brown)}
+.btn--outline{transition:background .35s ease,color .35s ease}
+.hero__price{white-space:nowrap;transition:background .3s,transform .5s var(--ease),opacity 1s var(--ease)}
+.hero__price:hover{transform:translateX(-50%) scale(1.04)}
+.arrow{transition:filter .2s,transform .5s var(--ease)}
+.arrow:hover{transform:scale(1.08)}
+
+/* --- лёгкий зум фото при наведении на карточку --- */
+.program__img>img,.feature__img>img,.booking__img>img{transition:transform 1.4s var(--ease)}
+.program:hover .program__img>img,.feature:hover .feature__img>img,.booking__card:hover .booking__img>img,
+html.anim .program:hover [data-reveal].is-in>img,html.anim .feature:hover [data-reveal].is-in>img,
+html.anim .booking__card:hover [data-reveal].is-in>img{transform:scale(1.04);transition-delay:0s}
+
+/* --- появление при скролле --- */
+html.anim [data-a]{opacity:0;transition:opacity 1s var(--ease),transform 1.2s var(--ease);transition-delay:var(--d,0s)}
+html.anim [data-a=""]{transform:translate3d(0,48px,0)}
+html.anim [data-a="down"]{transform:translate3d(0,-24px,0)}
+html.anim [data-a].is-in{opacity:1}
+html.anim [data-a=""].is-in,html.anim [data-a="down"].is-in{transform:none}
+
+/* --- раскрытие фото шторкой (clip-path) + зум картинки --- */
+html.anim [data-reveal]{clip-path:inset(100% 0 0 0);transition:clip-path 1.4s var(--ease);transition-delay:var(--d,0s)}
+html.anim [data-reveal]>img{transform:scale(1.22);transition:transform 2s var(--ease);transition-delay:var(--d,0s)}
+html.anim [data-reveal].is-in{clip-path:inset(0 0 0 0)}
+html.anim [data-reveal].is-in>img{transform:scale(1)}
+html.anim .hero__photo[data-reveal]{clip-path:inset(0 0 100% 0)}
+html.anim .hero__panel[data-reveal]{clip-path:inset(0 0 0 100% round 32px)}
+html.anim .hero__photo[data-reveal].is-in,html.anim .hero__panel[data-reveal].is-in{clip-path:inset(0 0 0 0 round 32px)}
+/* после раскрытия снимаем clip-path, чтобы не мешал меню и наведению */
+html.anim [data-reveal].is-done{clip-path:none!important}
+
+/* --- параллакс фото интерьера --- */
+html.anim .atmo__inner>img{transform:translate3d(0,var(--py,0px),0) scale(1.18);will-change:transform}
+
+/* --- «стопка» карточек «Что вас ждёт» (только десктоп) --- */
+@media (min-width:1025px){
+  .expect{gap:28px}
+  .feature{position:sticky;top:calc(24px + var(--i,0) * 18px);transform-origin:50% 0;box-shadow:0 -10px 40px rgba(23,23,23,.05)}
+  html.anim .feature{transform:scale(var(--s,1))}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}
+}
+
 /* поле-ловушка для спам-ботов: людям не видно */
 .hp{position:absolute!important;left:-9999px!important;width:1px;height:1px;opacity:0}
