@@ -8,8 +8,8 @@
   Записи из Telegram и вручную — оба напоминания;
 - не пишет по отменённым записям («Отменена») и строкам «Занято», и тем, кто записался только что;
 - отмечает отправку в новой колонке таблицы **WhatsApp** («сутки ✓ 19.12 14:00», «нет WhatsApp»);
-- в Telegram-группу «SP Damira заявки сайт» присылает ответы клиентов на напоминание и тревогу, если номер отвязался;
-- команда **/wa** в группе — на связи ли бот.
+- в Telegram-группу «SP Damira заявки сайт» присылает QR для подключения номера, ответы клиентов на напоминание и тревогу, если номер отвязался;
+- команды в группе: **/wa** — на связи ли бот, **/walink** — новый QR-код.
 
 Номер подключается как «связанное устройство» WhatsApp (как WhatsApp Web). Лучше отдельный номер салона:
 на этом телефоне WhatsApp должен оставаться установленным и раз в пару недель выходить в интернет.
@@ -55,21 +55,24 @@ curl -fsSL https://raw.githubusercontent.com/adamstudiowork-cmd/sp-damira/main/w
 
 ## Шаг 5. Подключить номер
 
-На сервере:
-```bash
-cd ~/sp-damira/whatsapp-bot && npm run link
-```
-Появится QR-код. На телефоне салона: **WhatsApp → Настройки → Связанные устройства → Привязка устройства** → наведите камеру на QR.
-Если QR плохо читается (мелкий шрифт терминала — уменьшите масштаб `Cmd −`), можно подключить по коду:
-```bash
-npm run link -- --phone 79800996391
-```
-— бот покажет код из 8 символов; на телефоне выберите «Привязать по номеру телефона» и введите его.
-
-После «✅ Номер подключён» (в группу Telegram тоже придёт сообщение):
 ```bash
 sudo systemctl start spdamira-wa
 ```
+Через минуту в Telegram-группу придёт **QR-код картинкой**. На телефоне салона: **WhatsApp → Настройки → Связанные устройства →
+Привязка устройства** → наведите камеру на QR в Telegram (код обновляется каждые 20 секунд, старый удаляется).
+После скана в группу придёт «✅ номер подключён».
+
+Если не успели за 10 минут или номер позже отвязался — напишите в группе **/walink**, и через 5 минут придёт новый QR.
+Подключение по коду вместо QR: `sudo systemctl stop spdamira-wa && cd ~/sp-damira/whatsapp-bot && npm run link -- --phone 79800996391`.
+
+## Установка без терминала (cloud-init)
+
+При создании VM в Oracle: **Show advanced options → Management → Initialization script → Paste cloud-init script**, вставить:
+```bash
+#!/bin/bash
+sudo -u ubuntu -H env WA_SECRET=СЕКРЕТ START=1 bash -c 'curl -fsSL https://raw.githubusercontent.com/adamstudiowork-cmd/sp-damira/main/whatsapp-bot/install.sh | bash'
+```
+Через 5–10 минут после создания VM QR-код сам придёт в Telegram-группу.
 
 ## Проверка
 
@@ -85,7 +88,7 @@ sudo systemctl start spdamira-wa
 | Остановить | `sudo systemctl stop spdamira-wa` |
 | Обновить код | `bash ~/sp-damira/whatsapp-bot/install.sh` → `sudo systemctl restart spdamira-wa` |
 | Тексты, тихие часы, адрес | `nano ~/sp-damira/whatsapp-bot/config.env`, тексты — `logic.js` (`messageFor`) |
-| Переподключить номер | `sudo systemctl stop spdamira-wa && cd ~/sp-damira/whatsapp-bot && npm run link`, потом `start` |
+| Переподключить номер | `/walink` в Telegram-группе |
 
 ## Чтобы Oracle не забрал бесплатный сервер
 

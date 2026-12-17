@@ -35,7 +35,7 @@ cd "$APP"
 npm install --omit=dev --no-audit --no-fund
 if [ ! -f config.env ]; then
   cp config.example.env config.env
-  sed -i "s/^WA_SECRET=.*/WA_SECRET=$(openssl rand -hex 16)/" config.env
+  sed -i "s/^WA_SECRET=.*/WA_SECRET=${WA_SECRET:-$(openssl rand -hex 16)}/" config.env
 fi
 chmod 600 config.env
 
@@ -77,6 +77,7 @@ UNIT
 sudo systemctl daemon-reload
 sudo systemctl enable --now spdamira-keepalive >/dev/null 2>&1
 sudo systemctl enable spdamira-wa >/dev/null 2>&1
+if [ "${START:-0}" = "1" ]; then sudo systemctl restart spdamira-wa; fi
 
 echo
 echo "Готово. Секрет для Apps Script (строка var WA_SECRET = '...'):"

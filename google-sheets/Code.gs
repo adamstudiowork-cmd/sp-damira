@@ -234,6 +234,7 @@ function setupBot() {
     {command: 'today', description: 'Записи на сегодня'},
     {command: 'tomorrow', description: 'Записи на завтра'},
     {command: 'wa', description: 'Состояние WhatsApp-напоминаний'},
+    {command: 'walink', description: 'Подключить номер WhatsApp заново (QR)'},
     {command: 'help', description: 'Как пользоваться'}
   ]});
   pollTelegram();
@@ -306,6 +307,10 @@ function tgHandle_(m) {
       '\n\n/today — записи на сегодня, /tomorrow — на завтра.');
   }
   if (cmd === 'wa') return tgReply_(m, waStatus_());
+  if (cmd === 'walink') {
+    PropertiesService.getScriptProperties().setProperty('WA_RELINK', '1');
+    return tgReply_(m, 'Ок, в течение 5 минут бот пришлёт сюда QR-код для подключения WhatsApp.');
+  }
   if (cmd === 'today' || cmd === 'tomorrow') {
     var d = new Date(); if (cmd === 'tomorrow') d.setDate(d.getDate() + 1);
     return tgReply_(m, tgDayList_(Utilities.formatDate(d, tz_(), 'yyyy-MM-dd')));
@@ -551,7 +556,9 @@ function waHook_(d) {
           wa: String(r[COL.wa] || '')});
       });
     }
-    return json_({ok: true, items: out});
+    var relink = props.getProperty('WA_RELINK') === '1';
+    if (relink) props.deleteProperty('WA_RELINK');
+    return json_({ok: true, items: out, relink: relink});
   }
   if (d.action === 'mark') {
     var row = parseInt(d.row, 10);
@@ -561,6 +568,18 @@ function waHook_(d) {
       if (!d.phone || phoneNow.slice(-10) === String(d.phone).replace(/\D/g, '').slice(-10)) {
         cell.setValue(safe_((old ? old + '; ' : '') + String(d.text || '').slice(0, 100)));
       }
+    }
+    return json_({ok: true});
+  }
+  if (d.action === 'qr' || d.action === 'qr_done') {
+    var old = props.getProperty('WA_QR_MSG');
+    if (old) { try { tgApi_('deleteMessage', {chat_id: tgChat_(), message_id: Number(old)}); } catch (err) {} props.deleteProperty('WA_QR_MSG'); }
+    if (d.action === 'qr' && d.png && TG_TOKEN && tgChat_()) {
+      var blob = Utilities.newBlob(Utilities.base64Decode(String(d.png)), 'image/png', 'whatsapp-qr.png');
+      var r = UrlFetchApp.fetch('https://api.telegram.org/bot' + TG_TOKEN + '/sendPhoto', {method: 'post', muteHttpExceptions: true,
+        payload: {chat_id: String(tgChat_()), caption: String(d.caption || '').slice(0, 900), photo: blob}});
+      var j = JSON.parse(r.getContentText());
+      if (j.ok) props.setProperty('WA_QR_MSG', String(j.result.message_id));
     }
     return json_({ok: true});
   }

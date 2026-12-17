@@ -3,15 +3,17 @@
 // за сутки и за 2 часа до визита пишет клиенту в WhatsApp, отмечает это в таблице
 // и сообщает в Telegram-группу о важном (номер отключился, клиент ответил).
 //
-//   node bot.js --link                  подключить номер по QR-коду (в терминале)
-//   node bot.js --link --phone 7980...  подключить по коду из 8 символов (без QR)
-//   node bot.js                         обычная работа (запускает systemd)
+//   node bot.js                         обычная работа (запускает systemd). Если номер не подключён —
+//                                       QR-код приходит картинкой в Telegram-группу; новый QR — /walink в группе
+//   node bot.js --link                  подключить заново, QR ещё и в терминале
+//   node bot.js --link --phone 7980...  подключить по коду из 8 символов вместо QR
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
+import QR from 'qrcode';
 import makeWASocket, { useMultiFileAuthState, fetchLatestBaileysVersion, DisconnectReason, Browsers } from 'baileys';
 import { due, keyOf, KINDS, messageFor, normPhone, pruneSent } from './logic.js';
 
@@ -75,20 +77,37 @@ const sent = loadSent();
 const reminded = new Map(); // номер → {name, until} — чьи ответы пересылать в Telegram
 
 // ---- WhatsApp ----
-let sock = null, connected = false, loggedOutNotified = false;
+// Подключение номера: бот присылает QR-код картинкой в Telegram-группу (по одному, старый удаляется).
+// Если за 10 минут не отсканировали — пауза; новый QR по команде /walink в группе.
+let sock = null, connected = false, linking = false, linkDeadline = 0, stopped = false;
+const isLinked = () => { try { return !!JSON.parse(fs.readFileSync(path.join(AUTH_DIR, 'creds.json'), 'utf8')).me; } catch { return false; } };
+
+async function startLinking() {
+  if (linking) return;
+  try { sock?.end(undefined); } catch {}
+  fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+  linking = true; linkDeadline = Date.now() + 10 * 60e3; waState = 'ждёт QR';
+  log('Подключение номера: жду скан QR');
+  await connect();
+}
+
+async function stopLinking(reason) {
+  linking = false; stopped = true;
+  try { sock?.end(undefined); } catch {}
+  await api('qr_done').catch(() => {});
+  waState = 'номер не подключён';
+  if (!fs.existsSync(UNLINKED_FLAG)) {
+    fs.writeFileSync(UNLINKED_FLAG, '1');
+    await notify(reason + ' Чтобы получить новый QR-код, напишите в группе /walink');
+  }
+}
 
 async function connect() {
+  stopped = false;
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-  if (!LINK && !state.creds.registered) {
-    waState = 'номер не подключён';
-    log('Номер WhatsApp не подключён. Остановите службу и выполните: npm run link');
-    if (!fs.existsSync(UNLINKED_FLAG)) fs.writeFileSync(UNLINKED_FLAG, '1'), await notify('номер не подключён — бот не может слать напоминания. Нужно заново подключить номер (инструкция: whatsapp-bot/README.md, шаг «Подключить номер»).');
-    await sleep(30 * 60e3);
-    process.exit(1); // systemd перезапустит
-  }
   let version;
   try { ({ version } = await fetchLatestBaileysVersion()); } catch { /* возьмём встроенную */ }
-  sock = makeWASocket({
+  const s = makeWASocket({
     auth: state,
     ...(version ? { version } : {}),
     browser: Browsers.ubuntu('SP Damira'),
@@ -96,51 +115,64 @@ async function connect() {
     markOnlineOnConnect: false,
     syncFullHistory: false,
   });
-  sock.ev.on('creds.update', saveCreds);
+  sock = s;
+  s.ev.on('creds.update', saveCreds);
 
   let pairingAsked = false;
-  sock.ev.on('connection.update', async (u) => {
-    if (u.qr && LINK) {
-      if (pairPhone && !pairingAsked) {
-        pairingAsked = true;
-        const code = await sock.requestPairingCode(pairPhone);
-        console.log(`\nКод для подключения: ${code}\nWhatsApp на телефоне салона → Настройки → Связанные устройства → Привязка устройства → «Привязать по номеру телефона» и введите код.\n`);
-      } else if (!pairPhone) {
-        console.log('\nОтсканируйте QR: WhatsApp на телефоне салона → Настройки → Связанные устройства → Привязка устройства.\n');
-        qrcode.generate(u.qr, { small: true });
+  s.ev.on('connection.update', async (u) => {
+    if (s !== sock) return; // событие старого сокета
+    if (u.qr) {
+      if (!linking) { stopped = true; s.end(undefined); return; }
+      if (Date.now() > linkDeadline) return stopLinking('⏳ QR-код для WhatsApp так и не отсканировали.');
+      if (pairPhone) {
+        if (!pairingAsked) {
+          pairingAsked = true;
+          const code = await s.requestPairingCode(pairPhone);
+          console.log(`\nКод для подключения: ${code}\nWhatsApp → Связанные устройства → Привязка устройства → «Привязать по номеру телефона».\n`);
+          await notify(`код для привязки номера +${pairPhone}: ${code}\nWhatsApp на этом телефоне → Связанные устройства → Привязка устройства → «Привязать по номеру телефона».`);
+        }
+        return;
       }
+      if (LINK) qrcode.generate(u.qr, { small: true });
+      try {
+        const png = await QR.toBuffer(u.qr, { width: 480, margin: 2 });
+        await api('qr', { png: png.toString('base64'),
+          caption: 'Подключение WhatsApp-бота SP Damira. На телефоне салона: WhatsApp → Настройки → Связанные устройства → Привязка устройства → наведите камеру на этот код. Код обновляется каждые 20 секунд.' });
+      } catch (e) { log('QR в Telegram не ушёл:', e.message); }
     }
     if (u.connection === 'open') {
-      connected = true; loggedOutNotified = false; waState = 'подключён';
-      fs.rmSync(UNLINKED_FLAG, { force: true });
-      log('WhatsApp подключён как', sock.user?.id);
-      if (LINK) {
-        console.log('\n✅ Номер подключён. Можно закрыть (Ctrl+C) и запустить службу: sudo systemctl start spdamira-wa\n');
+      connected = true; waState = 'подключён';
+      log('WhatsApp подключён как', s.user?.id);
+      if (linking) {
+        linking = false;
+        fs.rmSync(UNLINKED_FLAG, { force: true });
+        await api('qr_done').catch(() => {});
         await notify('✅ номер подключён, напоминания клиентам включены.');
-        await sleep(5000);
-        process.exit(0);
+        if (LINK) { console.log('\n✅ Номер подключён.\n'); await sleep(3000); process.exit(0); }
       }
     }
     if (u.connection === 'close') {
       connected = false;
       const code = u.lastDisconnect?.error?.output?.statusCode;
       log('WhatsApp отключился, код', code);
+      if (stopped) return;
       if (code === DisconnectReason.loggedOut) {
-        waState = 'номер отвязан';
-        if (!loggedOutNotified && !fs.existsSync(UNLINKED_FLAG)) {
-          loggedOutNotified = true; fs.writeFileSync(UNLINKED_FLAG, '1');
-          await notify('⚠️ номер отвязан от бота (вышли на телефоне или WhatsApp сбросил сессию). Напоминания не отправляются. Нужно заново подключить номер: whatsapp-bot/README.md, шаг «Подключить номер».');
-        }
         fs.rmSync(AUTH_DIR, { recursive: true, force: true });
-        if (!LINK) { await sleep(60e3); process.exit(1); }
+        if (linking) { linking = false; return startLinking(); }
+        waState = 'номер отвязан';
+        if (!fs.existsSync(UNLINKED_FLAG)) {
+          fs.writeFileSync(UNLINKED_FLAG, '1');
+          await notify('⚠️ номер отвязан от бота (вышли на телефоне или WhatsApp сбросил сессию). Напоминания не отправляются. Напишите в группе /walink — придёт новый QR-код.');
+        }
+        return;
       }
-      waState = 'переподключение';
-      setTimeout(connect, code === DisconnectReason.restartRequired ? 500 : 5000);
+      waState = linking ? 'ждёт QR' : 'переподключение';
+      setTimeout(() => { if (s === sock && !stopped) connect(); }, code === DisconnectReason.restartRequired ? 500 : 5000);
     }
   });
 
   // Ответы клиентов, которым мы недавно писали, — в Telegram-группу
-  sock.ev.on('messages.upsert', async ({ messages, type }) => {
+  s.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
     for (const m of messages) {
       if (m.key.fromMe) continue;
@@ -158,8 +190,9 @@ async function connect() {
 
 // ---- отправка напоминаний ----
 async function tick() {
-  let items;
-  try { items = (await api('list')).items; } catch (e) { log('Таблица недоступна:', e.message); return; }
+  let items, res;
+  try { res = await api('list'); items = res.items; } catch (e) { log('Таблица недоступна:', e.message); return; }
+  if (res.relink) { fs.rmSync(UNLINKED_FLAG, { force: true }); await startLinking(); return; }
   pruneSent(sent, Date.now());
   if (!connected) return;
   const list = due(items, sent, Date.now(), { quietFrom: cfg.quietFrom, quietTo: cfg.quietTo });
@@ -195,16 +228,12 @@ async function tick() {
 }
 
 async function main() {
-  if (LINK) {
-    fs.rmSync(AUTH_DIR, { recursive: true, force: true });
-    log('Подключение номера…');
-  } else {
-    log('Бот запущен. Опрос таблицы каждые', cfg.pollMin, 'мин', cfg.dryRun ? '(DRY_RUN: клиентам не пишем)' : '');
-  }
-  await connect();
+  log('Бот запущен. Опрос таблицы каждые', cfg.pollMin, 'мин', cfg.dryRun ? '(DRY_RUN: клиентам не пишем)' : '');
+  if (LINK || !isLinked()) await startLinking();
+  else { waState = 'подключение'; await connect(); }
   if (LINK) return;
   let busy = false;
-  const run = async () => { if (busy) return; busy = true; try { await tick(); } finally { busy = false; } };
+  const run = async () => { if (busy) return; busy = true; try { await tick(); } catch (e) { log('tick:', e.message); } finally { busy = false; } };
   setTimeout(run, 20000);
   setInterval(run, cfg.pollMin * 60e3);
 }
