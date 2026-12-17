@@ -542,8 +542,8 @@ function waHook_(d) {
     if (sh.getRange(1, COL.wa + 1).getValue() !== HEADERS[COL.wa]) {
       sh.getRange(1, COL.wa + 1).setValue(HEADERS[COL.wa]).setFontWeight('bold').setBackground('#f3e6d6');
     }
-    var today = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd');
-    var until = Utilities.formatDate(new Date(Date.now() + 3 * 864e5), tz_(), 'yyyy-MM-dd');
+    var today = Utilities.formatDate(new Date(), 'Europe/Moscow', 'yyyy-MM-dd');
+    var until = Utilities.formatDate(new Date(Date.now() + 3 * 864e5), 'Europe/Moscow', 'yyyy-MM-dd');
     var last = sh.getLastRow(), out = [];
     if (last >= 2) {
       sh.getRange(2, 1, last - 1, HEADERS.length).getValues().forEach(function (r, i) {
@@ -553,7 +553,7 @@ function waHook_(d) {
         out.push({row: i + 2, date: date, time: hhmm_(start), min: parseInt(r[COL.min], 10) || DEFAULT_MIN,
           services: String(r[COL.services] || ''), name: String(r[COL.name] || ''), phone: String(r[COL.phone] || ''),
           remind: String(r[COL.remind] || ''), status: String(r[COL.status] || ''),
-          created: r[COL.created] instanceof Date ? Utilities.formatDate(r[COL.created], tz_(), 'dd.MM.yyyy HH:mm') : String(r[COL.created] || ''),
+          created: createdMs_(r[COL.created]) ? Utilities.formatDate(new Date(createdMs_(r[COL.created])), 'Europe/Moscow', 'dd.MM.yyyy HH:mm') : '', // бот считает по Москве
           wa: String(r[COL.wa] || '')});
       });
     }
@@ -591,14 +591,17 @@ function waHook_(d) {
   return json_({ok: true});
 }
 
-// Запись создана меньше 3 часов назад? (колонка «Создано»: дата или строка «dd.MM.yyyy HH:mm» по Москве)
+// Когда создана запись, мс. Колонка «Создано» — дата или строка «dd.MM.yyyy HH:mm» в часовом поясе скрипта.
+function createdMs_(v) {
+  if (v instanceof Date) return v.getTime();
+  var s = String(v || '').trim();
+  if (!s) return null;
+  try { return Utilities.parseDate(s, tz_(), 'dd.MM.yyyy HH:mm').getTime(); } catch (err) { return null; }
+}
+
+// Запись создана меньше 3 часов назад?
 function createdRecent_(v) {
-  var t = null;
-  if (v instanceof Date) t = v.getTime();
-  else {
-    var m = String(v || '').match(/(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{2})/);
-    if (m) t = Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4] - 3, +m[5]);
-  }
+  var t = createdMs_(v);
   return t !== null && Date.now() - t < 3 * 3600e3;
 }
 
