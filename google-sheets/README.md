@@ -64,3 +64,13 @@ WhatsApp продолжает работать как раньше.
 
 После изменения кода: **Начать развертывание → Управление развертываниями → карандаш → Версия: новая → Развернуть**
 (адрес при этом не меняется).
+
+## Мгновенные ответы бота (Cloudflare Worker, бесплатно)
+
+Без этого бот проверяет группу раз в минуту. С Worker Telegram сразу передаёт сообщения скрипту.
+
+1. В Code.gs впишите случайный секрет в `TG_HOOK_SECRET` (только в редакторе Apps Script), сохраните и сделайте новую версию веб-приложения.
+2. Cloudflare → Workers → Create → вставьте код `telegram-worker.js` → Deploy.
+3. Worker → Settings → Variables: `SCRIPT_URL` = адрес /exec, `SECRET` (Secret) = тот же секрет.
+4. Подключить Telegram: POST на /exec `{"tg_secret":"<секрет>","set_webhook":"https://<worker>.workers.dev"}`.
+5. Удалите триггер `pollTelegram` (Триггеры) — при подключённом webhook он не нужен.
