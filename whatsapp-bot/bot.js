@@ -239,7 +239,12 @@ async function tick() {
 
 async function main() {
   log('Бот запущен. Опрос таблицы каждые', cfg.pollSec, 'с', cfg.dryRun ? '(DRY_RUN: клиентам не пишем)' : '');
-  if (LINK || !isLinked()) await startLinking();
+  if (LINK) await startLinking();
+  else if (!isLinked()) {
+    // Номер не подключён: если в группе просили /walink с номером — сразу код, иначе QR
+    const r = await api('list').catch(() => null);
+    await startLinking(r?.relinkPhone || '');
+  }
   else { waState = 'подключение'; await connect(); }
   if (LINK) return;
   let busy = false;
