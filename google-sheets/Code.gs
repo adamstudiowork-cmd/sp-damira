@@ -383,8 +383,8 @@ function tgDayList_(date) {
 
 
 // ===== ЗАПИСЬ КНОПКАМИ (/new) =====
-// Время, которое бот предлагает кнопками: с WZ_FROM до WZ_TO с шагом WZ_STEP минут.
-var WZ_FROM = '09:00', WZ_TO = '21:00', WZ_STEP = 30;
+// Часы работы салона: бот предлагает начало с WZ_FROM с шагом WZ_STEP минут так, чтобы услуга закончилась не позже WZ_TO.
+var WZ_FROM = '10:00', WZ_TO = '22:00', WZ_STEP = 30;
 // Услуги для кнопок: название, минуты, цена (как на сайте).
 var WZ_SERVICES = [
   ['Полное расслабление', 125, 5000], ['SPA-отдых', 120, 3500], ['Полное обновление', 120, ''],
@@ -436,7 +436,7 @@ function wzView_(st) {
     var list = bookings_(st.date), from = normTime_(WZ_FROM), to = normTime_(WZ_TO), tb = [];
     var nowMin = -1;
     if (st.date === Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd')) nowMin = normTime_(Utilities.formatDate(new Date(), tz_(), 'HH:mm'));
-    for (var t = from; t <= to; t += WZ_STEP) {
+    for (var t = from; t + (st.min || WZ_STEP) <= to; t += WZ_STEP) {
       if (t <= nowMin) continue;
       tb.push(overlaps_(list, st.date, t, st.min) ? wzBtn_('⛔ ' + hhmm_(t), 'f') : wzBtn_(hhmm_(t), 't|' + t));
     }
