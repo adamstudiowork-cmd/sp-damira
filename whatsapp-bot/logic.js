@@ -77,6 +77,25 @@ export function due(items, sent, now, opts = {}) {
   return out;
 }
 
+// Подтверждение новой записи: сразу после бронирования (без «тихих часов» — клиент только что записался сам).
+// Только для записей, созданных не раньше CONFIRM_WINDOW назад, чтобы при запуске не писать по старым.
+export const CONFIRM = { label: 'подтверждение', window: 3 * H };
+
+export function confirmDue(items, sent, now) {
+  const out = [];
+  for (const it of items) {
+    if (SKIP_STATUSES.includes(String(it.status || '').trim().toLowerCase())) continue;
+    if (!normPhone(it.phone) || !it.date || !it.time) continue;
+    const created = parseCreated(it.created);
+    if (!created || created < now - CONFIRM.window || created > now + 10 * M) continue;
+    if (visitTime(it.date, it.time) < now) continue;
+    if ((sent[keyOf(it)] || {}).confirm) continue;
+    if (String(it.wa || '').includes(CONFIRM.label + ' ✓') || String(it.wa || '').includes('нет WhatsApp')) continue;
+    out.push({ item: it, kind: 'confirm' });
+  }
+  return out;
+}
+
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 export function humanDate(date) {
   const [, mo, d] = date.split('-').map(Number);
@@ -93,6 +112,11 @@ export function messageFor(kind, it, salon) {
   const hello = name ? `Здравствуйте, ${name}!` : 'Здравствуйте!';
   const svc = it.services ? `\nУслуга: ${it.services.replace(/\s*\([^)]*₽[^)]*\)/g, '').slice(0, 200)}` : '';
   const addr = `\nАдрес: ${salon.address}`;
+  if (kind === 'confirm') {
+    return `${hello} Ваша запись в ${salon.name} подтверждена ✅\n\n` +
+      `Дата: ${humanDate(it.date)}, ${it.time}${svc}${addr}\n\n` +
+      `Накануне и в день визита мы напомним о записи. Если планы изменятся, просто ответьте на это сообщение или позвоните ${salon.phone}. Ждём вас!`;
+  }
   if (kind === 'day') {
     return `${hello} Напоминаем о вашей записи в ${salon.name} завтра, ${humanDate(it.date)}, в ${it.time}.${svc}${addr}\n\n` +
       `Если планы изменились, пожалуйста, ответьте на это сообщение или позвоните ${salon.phone}. Ждём вас!`;

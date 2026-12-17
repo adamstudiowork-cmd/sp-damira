@@ -43,3 +43,18 @@ test('текст', () => {
   assert.match(t, /20 декабря, в 14:00/);
   assert.equal(visitTime('2026-12-20', '14:00'), Date.UTC(2026, 11, 20, 11, 0));
 });
+
+test('подтверждение новой записи', async () => {
+  const { confirmDue, messageFor } = await import('../logic.js');
+  const now = at('2026-12-17T22:40:00'); // ночью тоже: клиент только что записался
+  const fresh = item({ created: '17.12.2026 22:39' });
+  assert.equal(confirmDue([fresh], {}, now).length, 1);
+  assert.equal(confirmDue([item({ created: '17.12.2026 18:00' })], {}, now).length, 0); // старая
+  assert.equal(confirmDue([item({ created: '' })], {}, now).length, 0);
+  assert.equal(confirmDue([item({ created: '17.12.2026 22:39', status: 'Отменена' })], {}, now).length, 0);
+  assert.equal(confirmDue([item({ created: '17.12.2026 22:39', wa: 'подтверждение ✓ 17.12 22:39' })], {}, now).length, 0);
+  assert.equal(confirmDue([fresh], { '2026-12-20|14:00|79001234567': { confirm: 1 } }, now).length, 0);
+  const txt = messageFor('confirm', fresh, { name: 'SP Damira', address: 'ТЦ', phone: '+7' });
+  assert.match(txt, /подтверждена/);
+  assert.match(txt, /20 декабря, 14:00/);
+});

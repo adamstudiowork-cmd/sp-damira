@@ -74,7 +74,30 @@ Restart=always
 [Install]
 WantedBy=multi-user.target
 UNIT
+sudo tee /etc/systemd/system/spdamira-update.service >/dev/null <<UNIT
+[Unit]
+Description=SP Damira WhatsApp bot: pull updates from GitHub
+
+[Service]
+Type=oneshot
+User=$USER_NAME
+ExecStart=$APP/update.sh
+UNIT
+sudo tee /etc/systemd/system/spdamira-update.timer >/dev/null <<UNIT
+[Unit]
+Description=Check for bot updates every 10 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target
+UNIT
+echo "$USER_NAME ALL=(root) NOPASSWD: /usr/bin/systemctl restart spdamira-wa" | sudo tee /etc/sudoers.d/spdamira-wa >/dev/null
+sudo chmod 440 /etc/sudoers.d/spdamira-wa
 sudo systemctl daemon-reload
+sudo systemctl enable --now spdamira-update.timer >/dev/null 2>&1
 sudo systemctl enable --now spdamira-keepalive >/dev/null 2>&1
 sudo systemctl enable spdamira-wa >/dev/null 2>&1
 if [ "${START:-0}" = "1" ]; then sudo systemctl restart spdamira-wa; fi
