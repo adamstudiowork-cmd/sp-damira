@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /google-sheets/
+
+Sitemap: https://spdamira.com/sitemap.xml
