@@ -234,7 +234,7 @@ function setupBot() {
     {command: 'today', description: 'Записи на сегодня'},
     {command: 'tomorrow', description: 'Записи на завтра'},
     {command: 'wa', description: 'Состояние WhatsApp-напоминаний'},
-    {command: 'walink', description: 'Подключить номер WhatsApp заново (QR)'},
+    {command: 'walink', description: 'Подключить номер WhatsApp: /walink 7980… — по коду, без номера — QR'},
     {command: 'help', description: 'Как пользоваться'}
   ]});
   pollTelegram();
@@ -308,8 +308,15 @@ function tgHandle_(m) {
   }
   if (cmd === 'wa') return tgReply_(m, waStatus_());
   if (cmd === 'walink') {
-    PropertiesService.getScriptProperties().setProperty('WA_RELINK', '1');
-    return tgReply_(m, 'Ок, в течение 5 минут бот пришлёт сюда QR-код для подключения WhatsApp.');
+    // /walink — QR-код; /walink 79800996391 — код из 8 символов для привязки по номеру (удобнее, не меняется каждые 20 с)
+    var ph = text.replace(/^\/\w+(@\w+)?/, '').replace(/\D/g, '');
+    if (ph.length === 11 && ph[0] === '8') ph = '7' + ph.slice(1);
+    if (ph.length === 10 && ph[0] === '9') ph = '7' + ph;
+    var byPhone = ph.length >= 10 && ph.length <= 15;
+    PropertiesService.getScriptProperties().setProperty('WA_RELINK', byPhone ? ph : '1');
+    return tgReply_(m, byPhone
+      ? 'Ок, в течение минуты бот пришлёт сюда код для привязки номера +' + ph + '.'
+      : 'Ок, в течение минуты бот пришлёт сюда QR-код. Удобнее по коду: /walink и номер телефона, например /walink 79800996391');
   }
   if (cmd === 'today' || cmd === 'tomorrow') {
     var d = new Date(); if (cmd === 'tomorrow') d.setDate(d.getDate() + 1);
@@ -557,9 +564,9 @@ function waHook_(d) {
           wa: String(r[COL.wa] || '')});
       });
     }
-    var relink = props.getProperty('WA_RELINK') === '1';
-    if (relink) props.deleteProperty('WA_RELINK');
-    return json_({ok: true, items: out, relink: relink});
+    var relinkVal = props.getProperty('WA_RELINK') || '';
+    if (relinkVal) props.deleteProperty('WA_RELINK');
+    return json_({ok: true, items: out, relink: !!relinkVal, relinkPhone: relinkVal !== '1' ? relinkVal : ''});
   }
   if (d.action === 'mark') {
     var row = parseInt(d.row, 10);
