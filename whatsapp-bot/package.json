@@ -1,0 +1,19 @@
+{
+  "name": "spdamira-whatsapp-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SP Damira: WhatsApp-напоминания клиентам о записи из Google Таблицы",
+  "main": "bot.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node bot.js",
+    "link": "node bot.js --link",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "baileys": "7.2.3",
+    "pino": "^9.6.0",
+    "qrcode-terminal": "^0.12.0"
+  }
+}
