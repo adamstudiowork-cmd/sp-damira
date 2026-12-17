@@ -448,3 +448,17 @@ html.anim .atmo__inner>img{transform:translate3d(0,var(--py,0px),0) scale(1.18);
   .hero__pills .pill{font-size:11px;padding:20px 30px}
   .d-only{display:none}
 }
+
+/* ============================================================
+   06b ВОПРОСЫ И ОТВЕТЫ (по макету Figma 1293:707) — стиль прайса
+   ============================================================ */
+.faq{padding-top:116px}
+.faq .price__row{grid-template-columns:1fr 52px;gap:24px}
+
+.faq .price__more p{max-width:760px}
+@media (max-width:760px){
+  .faq{padding-top:72px}
+  .faq .price__row{grid-template-columns:1fr 44px;grid-template-areas:none;column-gap:12px}
+  .faq .price__name{grid-area:auto}
+  .faq .price__plus{grid-area:auto}
+}
